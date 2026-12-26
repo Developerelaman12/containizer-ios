@@ -11,6 +11,7 @@ app=build/Build/Products/Debug-iphoneos/Containizer.app
 # The engine looks for its own functions by their names while it runs.
 xcrun dyld_info -exports "$app/Containizer" | grep macdrv_functions > /dev/null ||
     { echo "The engine would not find its functions in this app" >&2; exit 1; }
+[ -z "$(find "$app/PlugIns" -name '*.dylib')" ] || { echo "The helper must be one file, see project-engine.yml" >&2; exit 1; }
 
 # Nobody's signature, but the program that installs the app reads from it what the app asks iOS for.
 codesign --force --sign - "$app/PlugIns/MadeiraJITHelper.appex"
