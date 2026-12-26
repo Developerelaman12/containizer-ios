@@ -1,0 +1,16 @@
+# The whole app with its engine, in the simulator of a Mac with an Apple chip: UITests/windows.sh starts real Windows
+# programs there. Direct3D does not work in it: the engine makes its shaders for a real iPhone.
+include: project-engine.yml
+targets:
+  Containizer:
+    sources:
+      - Engine/Simulator.m
+    settings:
+      LIBRARY_SEARCH_PATHS: $(SRCROOT)/Engine/out-simulator
+      ONLY_ON_IPHONE: ""
+      GCC_PREPROCESSOR_DEFINITIONS: $(inherited) afterMinimumDuration=atTime
+    # A Mac lets every program run translated code, so nobody has to help.
+    dependencies:REPLACE: []
+  Tour:
+    sources:
+      - UITests/Program.swift

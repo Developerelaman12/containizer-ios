@@ -8,7 +8,10 @@ sign() { codesign --force --timestamp=none --sign "${EXPANDED_CODE_SIGN_IDENTITY
 ditto runtime "$app"
 ditto source/app/Madeira/fonts-core "$app/fonts-core"
 ditto out/phone-key-licenses.txt "$app/licenses/phone-key.txt"
+if [ "$PLATFORM_NAME" = iphonesimulator ]; then python3 simulator.py "$app"/{gl,d3d12}; fi
 sign "$app"/{gl,d3d12}/*.dylib
+# The rest is for the helper, which only an iPhone needs.
+if [ "$PLATFORM_NAME" = iphonesimulator ]; then exit; fi
 
 # The helper finds this framework in the app: tools that sign the app again do not look inside of the helper.
 framework=$app/Frameworks/StikJIT.framework

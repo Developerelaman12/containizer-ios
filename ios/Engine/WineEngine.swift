@@ -45,6 +45,10 @@ final class WineEngine: Engine {
         try? FileManager.default.removeItem(at: Self.memoryFile)
         PairingStore.takeIn(from: places.documents)
         UntriedRepairs.switchOff()
+        #if targetEnvironment(simulator)
+        // The engine was built for a real iPhone and does not see that it is not on one.
+        setenv("MADEIRA_NO_PLAIN_EXEC", "1", 1)
+        #endif
         setenv("MTL_HUD_INSIGHTS_ENABLED", "0", 1)
         // iOS closes an app that draws while it is not on the screen: the game waits then.
         madeira_metal_gate_skip_system(1)
@@ -147,6 +151,8 @@ final class WineEngine: Engine {
     /// The whole app stands still while the helper prepares the memory.
     nonisolated private static func takeMemory(_ plan: LaunchPlan) throws {
         for (name, value) in plan.environment { setenv(name, value, 1) }
+        // Only in this trial: what happens without some of them.
+        for name in (ProcessInfo.processInfo.environment["TRIAL_UNSET"] ?? "").split(separator: " ") { unsetenv(String(name)) }
         try plan.settingsFile.write(to: MadeiraConfig.file, atomically: true, encoding: .utf8)
         // Too many messages to the system would slow the start down. The log file still has them.
         ws_log_quiet = 1

@@ -42,9 +42,10 @@ targets:
         -lgnutls -lhogweed -lnettle -lgmp -lavformat -lavcodec -lswresample -lavutil
         -lc++ -lz -lsqlite3 -llzma
         -framework AudioToolbox -framework CoreFoundation -framework CoreMedia -framework CoreVideo -framework IOKit
-        -framework IOSurface -framework Metal -framework MetalFX -framework OpenGLES -framework QuartzCore
+        -framework IOSurface -framework Metal -framework OpenGLES -framework QuartzCore
         -framework VideoToolbox -weak_framework ExtensionFoundation
-        -Wl,-U,_pipe2
+        -Wl,-U,_pipe2 $(ONLY_ON_IPHONE)
+      ONLY_ON_IPHONE: -framework MetalFX
       # The engine finds some of its functions by their names while it runs, so they must all stay in the app itself.
       DEAD_CODE_STRIPPING: NO
       ENABLE_DEBUG_DYLIB: NO

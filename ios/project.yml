@@ -20,7 +20,7 @@ targets:
   Tour:
     type: bundle.ui-testing
     platform: iOS
-    sources: [UITests/Tour.swift, Core]
+    sources: [UITests/Walk.swift, UITests/Tour.swift, Core]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: app.containizer.Tour
       GENERATE_INFOPLIST_FILE: YES

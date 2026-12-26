@@ -3,6 +3,7 @@
 build/
 Engine/downloads/
 Engine/out/
+Engine/out-simulator/
 Engine/part/
 Engine/runtime/
 Engine/source/

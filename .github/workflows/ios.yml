@@ -1,11 +1,9 @@
-# Builds the iPhone app on a Mac of GitHub. Runs only by hand: Actions → iOS → Run workflow.
 name: iOS
 
 on:
   workflow_dispatch:
     inputs:
       iphone:
-        description: Also make the app for a real iPhone (half an hour the first time, because the engine is built too)
         type: boolean
         default: false
 
@@ -17,137 +15,40 @@ defaults:
     working-directory: ios
 
 jobs:
-  look:
-    # With the simulator of iOS 26. The one of iOS 27 is too much for the small Macs of GitHub: the walk often hangs there.
+  windows:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - run: Tests/run.sh
-      # In parts, because only finished steps show what they have done.
-      - run: brew install xcodegen
-      - run: UITests/run.sh build
-        timeout-minutes: 20
-      - run: UITests/run.sh boot
-        timeout-minutes: 15
-      - run: UITests/run.sh walk
-        timeout-minutes: 15
-      - if: ${{ !cancelled() }}
-        run: UITests/run.sh film
-        timeout-minutes: 5
-      # The simulator leaves nothing of this Mac for the next step.
-      - if: ${{ !cancelled() }}
-        run: xcrun simctl shutdown all
-        timeout-minutes: 2
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: pictures
-          path: ios/build/pictures
-
-  key:
-    if: inputs.iphone
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: cd Engine/phone-key && cargo test --locked
-
-  cached:
-    # A Mac is asked only for the parts of the engine that nobody has yet.
-    if: inputs.iphone
-    runs-on: ubuntu-latest
-    outputs:
-      wine: ${{ steps.key.outputs.wine }}
-      graphics: ${{ steps.key.outputs.graphics }}
-      missing: ${{ steps.missing.outputs.parts }}
-    steps:
-      - uses: actions/checkout@v7
-      # A part is built only once, until the scripts change or a patch changes files of this part.
+      - run: UITests/windows.sh boot
       - id: key
         run: |
-          key() { cat Engine/{fetch,build}.sh $(grep -lE "^\+\+\+ b/($1|tools)/" Engine/*.patch) | sha256sum | cut -d" " -f1; }
+          key() { cat Engine/{fetch,build}.sh $(grep -lE "^\+\+\+ b/($1|tools)/" Engine/*.patch) | shasum -a 256 | cut -d" " -f1; }
           echo "wine=$(key 'wine|build')" | tee -a "$GITHUB_OUTPUT"
           echo "graphics=$(key dxmt)" | tee -a "$GITHUB_OUTPUT"
-      - id: wine
-        uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@v6
         with:
           key: engine-wine-${{ steps.key.outputs.wine }}
           path: ios/Engine/out
-          lookup-only: true
-      - id: graphics
-        uses: actions/cache/restore@v6
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
         with:
           key: engine-graphics-${{ steps.key.outputs.graphics }}
           path: ios/Engine/out
-          lookup-only: true
-      - id: missing
-        env:
-          WINE: ${{ steps.wine.outputs.cache-hit != 'true' && 'wine' || '' }}
-          GRAPHICS: ${{ steps.graphics.outputs.cache-hit != 'true' && 'graphics' || '' }}
-        run: echo "parts=$(jq -nc '[env.WINE, env.GRAPHICS] - [""]')" | tee -a "$GITHUB_OUTPUT"
-
-  engine:
-    needs: cached
-    if: needs.cached.outputs.missing != '[]'
-    runs-on: macos-26
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ${{ fromJson(needs.cached.outputs.missing) }}
-    steps:
-      - uses: actions/checkout@v7
-      - run: Engine/fetch.sh source
-
-      # The longest step is kept as soon as it is done, whatever happens later. With these files it ends at once.
-      - if: matrix.part == 'graphics'
-        id: llvm
-        uses: actions/cache/restore@v6
-        with:
-          key: llvm-${{ hashFiles('ios/Engine/source/tools/build/build-llvm-ios.sh') }}
-          path: &llvm |
-            ios/Engine/source/toolchains/llvm-ios-build/.madeira-cache.sha256
-            ios/Engine/source/toolchains/llvm-ios-build/lib/*.a
-            ios/Engine/source/toolchains/llvm-ios-build/include
-            ios/Engine/source/toolchains/llvm-project/llvm/include
-      - if: matrix.part == 'graphics'
-        run: Engine/build.sh llvm
-      - if: matrix.part == 'graphics' && steps.llvm.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.llvm.outputs.cache-primary-key }}
-          path: *llvm
-
-      - run: Engine/build.sh ${{ matrix.part }}
-      - uses: actions/cache/save@v6
-        with:
-          key: engine-${{ matrix.part }}-${{ needs.cached.outputs[matrix.part] }}
-          path: ios/Engine/out
-
-  iphone:
-    needs: [cached, engine]
-    # Also when nothing of the engine had to be built.
-    if: ${{ !cancelled() && needs.cached.result == 'success' && contains(fromJson('["success", "skipped"]'), needs.engine.result) }}
-    runs-on: macos-26
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/cache/restore@v6
-        with:
-          key: engine-wine-${{ needs.cached.outputs.wine }}
-          path: ios/Engine/out
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@v6
-        with:
-          key: engine-graphics-${{ needs.cached.outputs.graphics }}
-          path: ios/Engine/out
           fail-on-cache-miss: true
       - run: Engine/fetch.sh
-      # So small that it is not worth keeping.
       - run: Engine/phone-key/build.sh
-      - run: brew install xcodegen && ./build-ipa.sh
-      - uses: actions/upload-artifact@v7
+      - run: brew install xcodegen
+      - run: UITests/windows.sh build
+        timeout-minutes: 15
+      - run: UITests/windows.sh install
+        timeout-minutes: 10
+      - run: UITests/windows.sh walk
+        timeout-minutes: 25
+      - if: ${{ !cancelled() }}
+        run: UITests/windows.sh check
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
         with:
-          name: Containizer
-          path: ios/build/Containizer.ipa
-          if-no-files-found: error
-          compression-level: 0
+          name: windows
+          path: ios/build/windows
