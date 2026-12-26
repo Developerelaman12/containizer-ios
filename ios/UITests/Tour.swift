@@ -88,6 +88,40 @@ final class Tour: XCTestCase {
         try picture("it is on the shelf")
     }
 
+    /// The app has four days left. The player signs in to Apple once, and the app gets a week more.
+    @MainActor
+    func testRenewal() throws {
+        open(["STEP": "0", "NIGHT": "0", "DAYS": "4.5"])
+        pictures = 60
+        app.tap()
+        try tap("Телефон")
+        try see("Срок работы", "four days left")
+        try tap("Войти в Apple ID")
+        try see("Нужен тот Apple ID", "signing in")
+        try write("anna@example.com", in: app.textFields.firstMatch)
+        try write("secret", in: app.secureTextFields.firstMatch)
+        try tap("Войти")
+        try see("Нажмите там «Разрешить»", "Apple wants a code")
+        try write("111111", in: app.textFields.firstMatch)
+        try tap("Готово")
+        try see("Код не подошёл", "a wrong code")
+        try write("123456", in: app.textFields.firstMatch)
+        try tap("Готово")
+        try see("Дальше он продлевает себя сам", "renewed")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'anna@'")).firstMatch.exists, "The whole Apple ID is on the screen")
+        try tap("Выйти")
+        try see("Войдите один раз", "signed out")
+    }
+
+    /// Nobody has renewed it in time.
+    @MainActor
+    func testLastDay() throws {
+        open(["STEP": "0", "NIGHT": "0", "DAYS": "0.5"])
+        pictures = 80
+        app.tap()
+        try see("меньше чем через сутки", "last day")
+    }
+
     /// The same screens under the stars.
     @MainActor
     func testNight() throws {
@@ -124,6 +158,13 @@ final class Tour: XCTestCase {
         let button = app.buttons[name].firstMatch
         try wait(for: button)
         button.tap()
+    }
+
+    @MainActor
+    private func write(_ text: String, in field: XCUIElement) throws {
+        try wait(for: field)
+        field.tap()
+        field.typeText(text)
     }
 
     /// Waits for a part of any text and takes a picture.

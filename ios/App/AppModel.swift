@@ -45,6 +45,7 @@ final class AppModel {
     let art = Art(places: .standard)
     let engine = EngineChoice.engine
     let sounds = Sounds()
+    let renewal = Renewal(signer: EngineChoice.signer, engine: EngineChoice.engine, places: .standard)
     private let pads = PadStore(.standard)
     private let settings = PerGame<GameSettings>(folder: Places.standard.support.appendingPathComponent("settings"))
 
@@ -64,6 +65,8 @@ final class AppModel {
         } else if let note, !note.away {
             accident = games.first { $0.folder == note.folder }
         }
+        await renewal.look()
+        if session == nil, message == nil { message = renewal.warning }
     }
 
     /// Games may also be copied from a computer or with the Files app.
@@ -201,7 +204,8 @@ final class AppModel {
         guard session == nil else { return }
         accident = nil
         sounds.play(.play)
-        session = Session(game, place: .game(engine), pads: pads, settings: settings, places: places)
+        renewal.hold = true
+        session = Session(game, place: .game(engine), pads: pads, settings: settings, places: places, ready: renewal.handOver)
     }
 
     /// A place to try the buttons without a game; `game` means its own buttons, which are changed at once.
@@ -211,7 +215,11 @@ final class AppModel {
         if game != nil { session?.edit() }
     }
 
-    func endSession() { session = nil }
+    func endSession() {
+        session = nil
+        renewal.hold = engine.used
+    }
+
     func forgetAccident() { accident = nil }
 
     // MARK: The night

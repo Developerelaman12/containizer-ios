@@ -39,7 +39,13 @@ struct ContainizerApp: App {
             }
             .onChange(of: model.hasMusic && phase == .active, initial: true) { _, on in model.sounds.setMusic(on) }
             .onChange(of: phase) {
-                if phase == .active { Task { await model.refresh() } }
+                if phase == .active {
+                    Task {
+                        await model.refresh()
+                        // The first time it is a part of the start.
+                        if !model.loading { await model.renewal.look() }
+                    }
+                }
             }
         }
     }

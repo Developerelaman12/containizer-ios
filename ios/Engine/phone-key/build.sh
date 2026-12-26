@@ -8,3 +8,4 @@ rustup target add aarch64-apple-ios
 cargo build --release --locked --target aarch64-apple-ios
 mkdir -p ../out
 cp target/aarch64-apple-ios/release/libphone_key.a ../out/
+cargo metadata --locked --format-version 1 --filter-platform aarch64-apple-ios | python3 licenses.py > ../out/phone-key-licenses.txt

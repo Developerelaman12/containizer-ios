@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Makes the key that lets an iPhone allow translated code to itself, without a computer.
+//! What the app does for itself in the place of a computer: it makes the key that lets an iPhone allow translated
+//! code to itself, and it renews the permission of Apple to open at all (apple.rs, install.rs).
 //!
 //! An iPhone with iOS 27 can pair with a computer that it finds in the network. Here the app plays that computer for
 //! its own iPhone: it waits at a port, Swift tells the iPhone about the port, and the player confirms the pair in the
@@ -9,7 +10,8 @@
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::io;
-use std::net::{Ipv4Addr, TcpListener};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +20,10 @@ use idevice::IdeviceError;
 use idevice::remote_pairing::{PairableHost, PairableHostInfo, RpPairingFile, RpPairingSocket};
 use tokio::sync::Notify;
 use tokio::task::JoinSet;
+
+mod apple;
+mod install;
+mod signature;
 
 /// iOS shows a computer with this picture.
 const MODEL: &str = "Mac17,7";
@@ -186,6 +192,144 @@ pub unsafe extern "C" fn phone_key_stop(key: *const PhoneKey) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn phone_key_close(key: *mut PhoneKey) {
     drop(unsafe { Box::from_raw(key) });
+}
+
+// MARK: The permission of Apple
+
+/// Why it was not renewed. The numbers are those of PhoneKey.h, and the words are for the log.
+#[derive(Debug)]
+pub enum Trouble {
+    Other(String),
+    /// The player did not want to go on.
+    Stopped,
+    NoAnswer(String),
+    /// Apple says no, with its own number and words.
+    Refused(i64, String),
+    /// It has not signed this app.
+    OtherAppleId,
+    /// What was kept of the sign-in is not good any more.
+    SignInAgain,
+    /// Another permission would not help this copy of the app.
+    InstallAgain(String),
+    BadKey(String),
+}
+
+impl Trouble {
+    fn parts(self) -> (c_int, i64, String) {
+        match self {
+            Trouble::Other(words) => (1, 0, words),
+            Trouble::Stopped => (2, 0, String::new()),
+            Trouble::NoAnswer(words) => (3, 0, words),
+            Trouble::Refused(code, words) => (4, code, words),
+            Trouble::OtherAppleId => (5, 0, String::new()),
+            Trouble::SignInAgain => (6, 0, String::new()),
+            Trouble::InstallAgain(words) => (7, 0, words),
+            Trouble::BadKey(words) => (8, 0, words),
+        }
+    }
+}
+
+type Done = extern "C" fn(*const u8, usize, *mut c_void);
+type Failed = extern "C" fn(c_int, i64, *const c_char, *mut c_void);
+
+/// Works until the end on this thread. A mistake in a library must not close the app.
+fn run(work: impl Future<Output = Result<Vec<u8>, Trouble>>, context: *mut c_void, done: Done, failed: Failed) {
+    let end = catch_unwind(AssertUnwindSafe(|| {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
+        runtime.map_err(|error| Trouble::Other(error.to_string()))?.block_on(work)
+    }));
+    match end.unwrap_or(Err(Trouble::Other("a mistake inside".into()))) {
+        Ok(bytes) => done(bytes.as_ptr(), bytes.len(), context),
+        Err(trouble) => {
+            let (kind, code, words) = trouble.parts();
+            failed(kind, code, CString::new(words.replace('\0', " ")).unwrap_or_default().as_ptr(), context);
+        }
+    }
+}
+
+struct Asker {
+    ask: extern "C" fn(*const c_char, *mut c_char, usize, *mut c_void),
+    context: *mut c_void,
+}
+// It goes back only to who has given it, on the same thread.
+unsafe impl Send for Asker {}
+unsafe impl Sync for Asker {}
+
+impl Asker {
+    fn ask(&self, question: apple::Question) -> apple::Answer {
+        let question = CString::new(serde_json::to_string(&question).unwrap_or_default()).unwrap_or_default();
+        let mut answer = [0u8; 256];
+        (self.ask)(question.as_ptr(), answer.as_mut_ptr().cast(), answer.len(), self.context);
+        CStr::from_bytes_until_nul(&answer).ok().and_then(|text| serde_json::from_slice(text.to_bytes()).ok()).unwrap_or_default()
+    }
+}
+
+/// # Safety
+/// The texts end with zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn apple_sign_in(
+    apple_id: *const c_char,
+    password: *const c_char,
+    team: *const c_char,
+    context: *mut c_void,
+    ask: extern "C" fn(*const c_char, *mut c_char, usize, *mut c_void),
+    done: Done,
+    failed: Failed,
+) {
+    let text = |text: *const c_char| unsafe { CStr::from_ptr(text) }.to_string_lossy().into_owned();
+    let (apple_id, password, team) = (text(apple_id), text(password), text(team));
+    let asker = Asker { ask, context };
+    let work = async {
+        let account = apple::sign_in(apple_id.trim(), &password, &team, |question| asker.ask(question)).await?;
+        serde_json::to_vec(&account).map_err(|error| Trouble::Other(error.to_string()))
+    };
+    run(work, context, done, failed);
+}
+
+/// # Safety
+/// The bytes can be read, and `name` ends with zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn apple_new_profile(
+    account: *const u8,
+    account_length: usize,
+    old: *const u8,
+    old_length: usize,
+    name: *const c_char,
+    context: *mut c_void,
+    done: Done,
+    failed: Failed,
+) {
+    let (account, old) = unsafe { (std::slice::from_raw_parts(account, account_length), std::slice::from_raw_parts(old, old_length)) };
+    let name = unsafe { CStr::from_ptr(name) }.to_string_lossy();
+    let work = async {
+        // An account of an older kind cannot be read.
+        let account = serde_json::from_slice(account).map_err(|_| Trouble::SignInAgain)?;
+        apple::new_profile(&account, old, &name).await
+    };
+    run(work, context, done, failed);
+}
+
+/// # Safety
+/// The bytes can be read, and `address` ends with zero.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn phone_install_profile(
+    key: *const u8,
+    key_length: usize,
+    address: *const c_char,
+    port: u16,
+    profile: *const u8,
+    profile_length: usize,
+    context: *mut c_void,
+    done: Done,
+    failed: Failed,
+) {
+    let (key, profile) = unsafe { (std::slice::from_raw_parts(key, key_length), std::slice::from_raw_parts(profile, profile_length)) };
+    let address = unsafe { CStr::from_ptr(address) }.to_string_lossy().parse::<IpAddr>();
+    let work = async {
+        let address = address.map_err(|error| Trouble::Other(error.to_string()))?;
+        install::install(key, SocketAddr::new(address, port), profile.to_vec()).await.map(|()| vec![])
+    };
+    run(work, context, done, failed);
 }
 
 #[cfg(test)]

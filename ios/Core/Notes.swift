@@ -22,7 +22,7 @@ struct NextStart: Codable, Equatable {
     static func keep(_ places: Places) -> Note<NextStart> { Note(file: places.support.appendingPathComponent("next.json")) }
 }
 
-/// Something small to remember until it is read, once.
+/// Something small to remember.
 struct Note<Value: Codable> {
     let file: URL
 
@@ -33,8 +33,11 @@ struct Note<Value: Codable> {
 
     func clear() { try? FileManager.default.removeItem(at: file) }
 
+    func read() -> Value? { (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Value.self, from: $0) } }
+
+    /// Reads it for the last time.
     func take() -> Value? {
         defer { clear() }
-        return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+        return read()
     }
 }

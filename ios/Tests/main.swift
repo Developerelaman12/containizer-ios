@@ -33,6 +33,7 @@ controlsTests()
 gamesTests()
 messagesTests()
 nightTests()
+permissionTests()
 zipTests()
 if CommandLine.arguments.count > 1 {
     // Real games, if there are any at hand.
