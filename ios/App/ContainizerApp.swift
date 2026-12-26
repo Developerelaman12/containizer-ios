@@ -26,6 +26,11 @@ struct ContainizerApp: App {
             .statusBarHidden()
             .persistentSystemOverlays(.hidden)
             .task { await model.start() }
+            .onOpenURL { model.open($0) }
+            #if !ENGINE
+            // The walk through the screens cannot pass a file on.
+            .task { ProcessInfo.processInfo.environment["ARCHIVE"].map { model.open(URL(fileURLWithPath: $0)) } }
+            #endif
             .task {
                 while !Task.isCancelled {
                     model.lookAtClock()

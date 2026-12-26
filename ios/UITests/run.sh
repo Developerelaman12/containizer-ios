@@ -16,21 +16,22 @@ xcode() { xcodebuild -project Containizer.xcodeproj -scheme Containizer -destina
 do_build() {
     xcodegen generate --quiet
     xcode -quiet build-for-testing
-    swiftc -o build/samples Core/*.swift Tests/PeBuilder.swift UITests/Samples/main.swift
+    swiftc -o build/samples Core/*.swift Tests/{Pe,Zip}Builder.swift UITests/Samples/main.swift
 }
+
+documents() { echo "$(xcrun simctl get_app_container "$id" app.containizer data)/Documents"; }
 
 do_boot() {
     xcrun simctl bootstatus "$id" -b
     xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Containizer.app
-    local data
-    data=$(xcrun simctl get_app_container "$id" app.containizer data)
-    build/samples "$data/Documents/Games" UITests/Samples/icon.png
+    build/samples "$(documents)" UITests/Samples/icon.png
 }
 
 do_walk() {
     rm -rf build/pictures
     mkdir build/pictures
-    TEST_RUNNER_PICTURES=$PWD/build/pictures xcode test-without-building -collect-test-diagnostics never
+    TEST_RUNNER_PICTURES=$PWD/build/pictures TEST_RUNNER_ARCHIVE=$(documents)/Inbox/polar.zip \
+        xcode test-without-building -collect-test-diagnostics never
 }
 
 do_film() {

@@ -54,7 +54,7 @@ func program(
 }
 
 /// Numbers one after another, each in so many bytes, the lowest byte first.
-private func numbers(_ list: (value: Int, size: Int)...) -> Data {
+func numbers(_ list: (value: Int, size: Int)...) -> Data {
     var data = Data()
     for (value, size) in list {
         for i in 0..<size { data.append(i < 8 ? UInt8(truncatingIfNeeded: value >> (i * 8)) : 0) }

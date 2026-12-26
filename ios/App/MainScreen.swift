@@ -1,10 +1,8 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
-/// Everything outside a game: the shelf, the page of a game and the page of the phone.
+/// Everything outside a game: the shelf, the page of a game, the page of the phone and the place where games are added.
 struct MainScreen: View {
-    @Bindable var model: AppModel
-    @State private var choosing = false
+    let model: AppModel
 
     var body: some View {
         let game = model.game, phone = model.screen == .phone
@@ -22,7 +20,7 @@ struct MainScreen: View {
             }
             if model.screen == .games { backdrop(game) }
             VStack(spacing: 0) {
-                TopBar(model: model, onAdd: { choosing = true })
+                TopBar(model: model)
                 content(game).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 12).padding(.vertical, 12)
@@ -34,9 +32,6 @@ struct MainScreen: View {
         .environment(\.night, model.night)
         .animation(.easeInOut(duration: 2), value: model.night)
         .overlay(alignment: .bottom) { toast }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
-            if case .success(let folder) = result { model.add(folder) }
-        }
     }
 
     @ViewBuilder private func content(_ game: Game?) -> some View {
@@ -44,15 +39,17 @@ struct MainScreen: View {
             PhoneScreen(model: model)
         } else if model.loading {
             EmptyView()
-        } else if model.adding {
-            Busy()
+        } else if let adding = model.adding {
+            Busy(adding: adding, cancel: model.stopAdding)
+        } else if model.screen == .add {
+            AddScreen(model: model)
         } else if let game {
             if model.screen == .details { Details(model: model, game: game).id(game.id) } else { Shelf(model: model, game: game) }
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Игр пока нет").font(.title)
-                Text("Выберите папку с Windows-игрой. Приложение само найдёт нужный файл и проверит, что может помешать запуску. Если игра в архиве, сначала коснитесь его в «Файлах»: он распакуется.").font(.text)
-                Button("Добавить игру") { choosing = true }.buttonStyle(Pill())
+                Text("Выберите архив или папку с Windows-игрой. Приложение само найдёт нужный файл и проверит, что может помешать запуску.").font(.text)
+                Button("Добавить игру") { model.screen = .add }.buttonStyle(Pill())
             }
             .foregroundStyle(.line).containerRelativeFrame(.horizontal) { width, _ in width * 0.5 }
         }
@@ -85,7 +82,6 @@ struct MainScreen: View {
 
 private struct TopBar: View {
     let model: AppModel
-    let onAdd: () -> Void
 
     private var phone: Bool { model.screen == .phone }
     private var dark: Bool { phone || model.night }
@@ -93,8 +89,8 @@ private struct TopBar: View {
     var body: some View {
         HStack(spacing: 0) {
             Mark(color: dark ? .brand : .ink).frame(width: 44, height: 34).padding(.trailing, 12)
-            tab("Игры", selected: !phone) { model.screen = .games }
-            tab("Добавить", selected: false, action: onAdd).disabled(model.adding || model.loading)
+            tab("Игры", selected: !phone && model.screen != .add) { model.screen = .games }
+            tab("Добавить", selected: model.screen == .add) { model.screen = .add }.disabled(model.loading)
             tab("Телефон", selected: phone) { model.screen = .phone }
             Spacer()
             Clock()
@@ -259,20 +255,5 @@ struct Tile: View {
             icon = await art.icon(game)
             looked = true
         }
-    }
-}
-
-private struct Busy: View {
-    @Environment(\.night) private var night
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Копирую игру…").font(.title)
-            Text("Большая игра копируется несколько минут. Не закрывайте приложение.").font(.text)
-            ProgressView().progressViewStyle(.linear).tint(night ? Color.white : .ink).frame(width: 340)
-        }
-        .foregroundStyle(.line)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }

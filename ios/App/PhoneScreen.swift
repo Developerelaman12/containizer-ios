@@ -33,7 +33,7 @@ struct PhoneScreen: View {
                         Fact("Процессор", phone.chip.isEmpty ? "Не определено" : phone.chip)
                         Fact("Оперативная память", "\(phone.ramGb) ГБ")
                         Fact("Место для больших игр", phone.addressesGb < 32 ? "мало" : "достаточно")
-                        Fact("Свободно на iPhone", Phone.freeGb(model.places).map { "\($0) ГБ" } ?? "Не определено")
+                        Fact("Свободно на iPhone", Phone.free(model.places).map { "\($0 / 1_000_000_000) ГБ" } ?? "Не определено")
                         Fact("iOS", phone.system, last: true)
                     }
                 }

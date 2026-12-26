@@ -1,7 +1,8 @@
 import Foundation
 
-// Fills a folder with things that only look like Windows games, see ../run.sh.
-let games = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+// Fills the folder of the app with things that only look like Windows games, see ../run.sh.
+let documents = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+let games = documents.appendingPathComponent("Games", isDirectory: true)
 let icon = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
 
 func put(_ path: String, _ data: Data = program()) throws {
@@ -17,3 +18,11 @@ try put("Старый маяк/lighthouse.exe", program(machine: PeFile.i386, im
 try put("Старый маяк/settings.exe")
 try put("Тихая станция/station.exe", program(imports: ["d3d11.dll"]))
 try put("Тихая станция/EasyAntiCheat/readme.txt", Data())
+
+// This one comes as an archive from another app.
+var archive = ZipBuilder()
+archive.add("Полярная ночь/polar.exe", program(imports: ["d3d11.dll"], icon: icon), packed: true)
+archive.add("Полярная ночь/data/world.pak", Data(count: 60_000_000), packed: true)
+let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
+try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+try archive.done().write(to: inbox.appendingPathComponent("polar.zip"))
