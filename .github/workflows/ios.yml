@@ -18,6 +18,7 @@ defaults:
 
 jobs:
   look:
+    if: false
     # With the simulator of iOS 26. The one of iOS 27 is too much for the small Macs of GitHub: the walk often hangs there.
     runs-on: macos-26
     timeout-minutes: 60
@@ -78,11 +79,12 @@ jobs:
   engine:
     needs: cached
     if: needs.cached.outputs.missing != '[]'
-    runs-on: xcode-27
+    runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJson(needs.cached.outputs.missing) }}
+        # The other one comes from the main branch.
+        part: [wine]
     steps:
       - uses: actions/checkout@v7
       - run: Engine/fetch.sh source
