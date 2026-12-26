@@ -47,7 +47,7 @@ struct GameScreen: View {
     @ViewBuilder private var over: some View {
         switch session.phase {
         case .checking, .playing: EmptyView()
-        case .steps(let state): StartSteps(state: state, close: close)
+        case .steps(let state): if case .game(let engine) = session.place { StartSteps(state: state, engine: engine, close: close) }
         case .starting(let slow):
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
@@ -97,24 +97,32 @@ private struct Hosted: UIViewRepresentable {
 /// What the player must switch before the engine may start. The game continues by itself.
 private struct StartSteps: View {
     let state: Connection
+    let engine: any Engine
     let close: () -> Void
     @State private var choosing = false
+    @State private var making = false
     @State private var badKey = false
 
     var body: some View {
+        Group {
+            if making { KeyScreen(engine: engine, close: { making = false }) } else { steps }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
+        .keyImporter(isPresented: $choosing) { badKey = !$0 }
+    }
+
+    private var steps: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Осталось включить").font(.title).foregroundStyle(Color.brand)
-            step(1, "Ключ для запуска", done: state != .noKey, badKey ? "Это не ключ для iPhone. Нужен файл, который сделал компьютер." : "Его один раз делает компьютер, к которому подключён iPhone.") {
-                Button("Выбрать файл") { choosing = true }.buttonStyle(Pill(filled: false, tint: .white))
+            step(1, "Ключ для запуска", done: state != .noKey, badKey ? "Это не ключ для iPhone." : PairingKey.advice(phoneMakesIt: engine.makesKeys)) {
+                KeyButtons(makes: engine.makesKeys, make: { making = true }, choose: { choosing = true })
             }
             step(2, "VPN", done: state == .noAnswer, "Включите Clash Mi или LocalDevVPN. Он нужен, чтобы iPhone мог обратиться сам к себе, в интернет он не ходит.") { EmptyView() }
             step(3, "Мобильный интернет", done: false, "Выключите его на минуту. Игра запустится сама, и его можно будет включить обратно.") { EmptyView() }
             Button("Назад", action: close).buttonStyle(Pill(filled: false, tint: .white)).padding(.top, 4)
         }
         .frame(width: 560, alignment: .leading)
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
-        .keyImporter(isPresented: $choosing) { badKey = !$0 }
     }
 
     /// Only the first step that is not done explains itself.

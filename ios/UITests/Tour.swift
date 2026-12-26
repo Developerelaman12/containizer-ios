@@ -46,7 +46,10 @@ final class Tour: XCTestCase {
 
         try tap("Игры")
         try tap("Играть")
-        try see("Его один раз делает", "step 1")
+        try see("iPhone сделает его сам", "step 1")
+        try tap("Сделать ключ")
+        try see("Включите Wi-Fi", "key")
+        try see("204", "code")
         try see("Включите Clash Mi", "step 2")
         try see("Выключите его на минуту", "step 3")
         try see("Запускаю", "start")
@@ -88,7 +91,7 @@ final class Tour: XCTestCase {
     /// The same screens under the stars.
     @MainActor
     func testNight() throws {
-        open(["STEP": "0", "NIGHT": "1"])
+        open(["STEP": "0", "NIGHT": "1", "KEY": "0"])
         pictures = 50
         app.tap()
         try picture("night")
@@ -97,7 +100,8 @@ final class Tour: XCTestCase {
         try tap("Об игре")
         try see("Файл запуска", "game at night")
         try tap("Телефон")
-        try see("Процессор", "phone at night")
+        // This one is an iPhone with an older iOS.
+        try see("Его один раз делает компьютер", "phone at night")
         try tap("Добавить")
         try see("Выбрать архив", "adding at night")
     }

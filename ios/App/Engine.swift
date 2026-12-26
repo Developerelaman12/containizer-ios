@@ -9,6 +9,17 @@ enum Connection: Equatable {
     case ready
 }
 
+/// How the iPhone makes the key by itself.
+enum KeyStep: Equatable {
+    /// The player must go to the settings.
+    case waiting
+    /// What to type there.
+    case code(String)
+    case made
+    /// The text is for the player.
+    case failed(String)
+}
+
 struct GameEnd: Equatable {
     /// Nil if it is not known.
     var code: UInt32?
@@ -33,6 +44,11 @@ protocol Engine: AnyObject {
     /// Once, when the app opens.
     func prepare()
     func connection() async -> Connection
+    /// Whether this iPhone can make the key without a computer.
+    var makesKeys: Bool { get }
+    /// Tells every step, `made` or `failed` is the last one.
+    func makeKey(_ tell: @escaping (KeyStep) -> Void)
+    func stopMakingKey()
     /// Returns when the game is running. The text of an error is for the player.
     func start(_ plan: LaunchPlan, limit: Int) async throws
     func send(_ input: Input)
