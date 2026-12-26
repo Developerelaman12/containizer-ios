@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       iphone:
-        description: Also make the app for a real iPhone (hours the first time, because the engine is built too)
+        description: Also make the app for a real iPhone (half an hour the first time, because the engine is built too)
         type: boolean
         default: false
 
