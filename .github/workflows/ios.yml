@@ -23,8 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: Tests/run.sh
-      - if: ${{ !cancelled() }}
-        run: brew install xcodegen && bash -x UITests/run.sh
+      # In parts, because only finished steps show what they have done.
+      - run: brew install xcodegen
+      - run: UITests/run.sh build
+        timeout-minutes: 20
+      - run: UITests/run.sh boot
+        timeout-minutes: 15
+      - run: UITests/run.sh walk
+        timeout-minutes: 15
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
