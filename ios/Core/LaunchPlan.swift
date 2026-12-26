@@ -32,6 +32,9 @@ struct LaunchPlan: Equatable {
             // Gamepads also for games that ask only the newer part of Windows for them.
             "MADEIRA_WGI_HOST_PADS": "1",
             "DXMT_CENSUS_THROTTLE": "1",
+            // For so long the engine hides a window as large as the screen: usually Direct3D is about to draw there.
+            // A program that does without it is seen after that.
+            "MADEIRA_COVER_WINDOW_MS": "2000",
         ]
         var settings: [String: String] = [:]
         if game.report.architecture == .x86 {
