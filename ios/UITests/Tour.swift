@@ -1,50 +1,32 @@
 import XCTest
 
 /// Walks through the whole app and takes a picture of every screen. Started by run.sh, which puts a few games on the shelf.
-final class Tour: XCTestCase {
+final class Tour: Walk {
     @MainActor
     func testTour() throws {
-        continueAfterFailure = false
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let app = XCUIApplication()
-        self.app = app
         // Long enough for a slow Mac to take a picture of every step before a game.
-        app.launchEnvironment["STEP"] = "20"
-        app.launch()
-        try picture("opening")
-        // A touch skips what is left of it.
-        app.tap()
+        try open(environment: ["STEP": "20"])
         try picture("games")
         try tap("Старый маяк")
         try picture("another game")
         try tap("Об игре")
         try see("Файл запуска", "game")
 
-        // The buttons over a game are drawn, so they are found by their place. The sides are cut by the camera.
-        let controls = Controls { _ in }
-        let screen = app.frame.size
-        controls.resize(screen.width, screen.height, left: 47, right: 47)
-        func touch(_ circle: Circle) {
-            sleep(1)
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: circle.x, dy: circle.y)).tap()
-        }
-        func pad(_ key: Int) -> Circle { controls.circle(Pad.standard.first { $0.key == key }!) }
-
         try tap("Настроить кнопки")
         try see("Готово", "buttons")
-        touch(pad(Keys.leftButton))
+        touch(key: Keys.leftButton)
         try see("Больше", "one button")
         try tap("Готово")
-        touch(controls.services[.menu]!)
+        touch(.menu)
         try see("Продолжить", "menu of the yard")
         try tap("Выйти")
 
         try tap("Телефон")
         try see("Процессор", "phone")
         try tap("Попробовать")
-        touch(controls.services[.touch]!)
+        touch(.touch)
         try picture("yard")
-        touch(controls.services[.menu]!)
+        touch(.menu)
         try tap("Выйти")
 
         try tap("Игры")
@@ -54,61 +36,24 @@ final class Tour: XCTestCase {
         try see("Выключите его на минуту", "step 3")
         try see("Запускаю", "start")
         // The game lies under that text already, and a touch would come too early.
-        XCTAssert(app.staticTexts["Запускаю…"].waitForNonExistence(timeout: 60))
+        try wait(without: app.staticTexts["Запускаю…"])
         try see("Это не игра", "play")
-        touch(controls.services[.menu]!)
+        touch(.menu)
         try tap("30")
         try tap("Показывать кадры и нагрев")
         try see("Не показывать", "menu")
         try tap("Продолжить")
         try see("кадр/с", "numbers")
-        touch(controls.services[.menu]!)
+        touch(.menu)
         try tap("Ввести текст")
         try see("Текст попадёт туда", "writing")
         app.typeText("Anna")
         try tap("Ввести")
         try see("Anna", "written")
-        touch(pad(Keys.escape))
+        touch(key: Keys.escape)
         try tap("Подробности")
         try see("Игра вылетела", "failure")
         try tap("Попробовать снова")
         try see("Откройте приложение ещё раз", "open again")
-    }
-
-    @MainActor private var app: XCUIApplication!
-    @MainActor private var pictures = 0
-
-    /// Waits for a button and presses it.
-    @MainActor
-    private func tap(_ name: String) throws {
-        let button = app.buttons[name].firstMatch
-        try wait(for: button)
-        button.tap()
-    }
-
-    /// Waits for a part of any text and takes a picture.
-    @MainActor
-    private func see(_ text: String, _ name: String) throws {
-        try wait(for: app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch)
-        try picture(name)
-    }
-
-    @MainActor
-    private func wait(for element: XCUIElement) throws {
-        guard !element.waitForExistence(timeout: 60) else { return }
-        try picture("stopped here")
-        XCTFail("There is no \(element)")
-    }
-
-    @MainActor
-    private func picture(_ name: String) throws {
-        // Let everything that moves come to its place.
-        sleep(1)
-        pictures += 1
-        let image = XCUIScreen.main.screenshot().image
-        // Drawn again: the file by itself does not know how the phone is turned.
-        let data = UIGraphicsImageRenderer(size: image.size).pngData { _ in image.draw(at: .zero) }
-        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["PICTURES"])
-        try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent(String(format: "%02d %@.png", pictures, name)))
     }
 }

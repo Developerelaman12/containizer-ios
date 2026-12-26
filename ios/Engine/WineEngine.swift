@@ -43,6 +43,10 @@ final class WineEngine: Engine {
 
         PairingStore.takeIn(from: places.documents)
         UntriedRepairs.switchOff()
+        #if targetEnvironment(simulator)
+        // The engine was built for a real iPhone and does not see that it is not on one.
+        setenv("MADEIRA_NO_PLAIN_EXEC", "1", 1)
+        #endif
         setenv("MTL_HUD_INSIGHTS_ENABLED", "0", 1)
         // iOS closes an app that draws while it is not on the screen: the game waits then.
         madeira_metal_gate_skip_system(1)

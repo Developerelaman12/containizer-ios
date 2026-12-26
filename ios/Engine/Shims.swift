@@ -58,7 +58,12 @@ struct SigningStatus {
     let known: Bool
     let flags: UInt32
     var debuggable: Bool { !known || flags & 0x4 != 0 }
+    #if targetEnvironment(simulator)
+    // A Mac lets every program do that.
+    var debugged: Bool { true }
+    #else
     var debugged: Bool { known && flags & 0x1000_0000 != 0 }
+    #endif
 
     static var current: SigningStatus {
         var flags: UInt32 = 0
@@ -68,10 +73,14 @@ struct SigningStatus {
 }
 
 func isDebuggerAttached() -> Bool {
+    #if targetEnvironment(simulator)
+    return true
+    #else
     var info = kinfo_proc()
     var size = MemoryLayout<kinfo_proc>.stride
     var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
     return sysctl(&name, UInt32(name.count), &info, &size, nil, 0) == 0 && info.kp_proc.p_flag & P_TRACED != 0
+    #endif
 }
 
 enum HuntJITSetup {

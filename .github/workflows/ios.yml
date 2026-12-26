@@ -1,13 +1,11 @@
-# Builds the iPhone app on a Mac of GitHub. Runs only by hand: Actions → iOS → Run workflow.
 name: iOS
 
 on:
   workflow_dispatch:
     inputs:
-      iphone:
-        description: Also make the app for a real iPhone (half an hour the first time, because the engine is built too)
-        type: boolean
-        default: false
+      mac:
+        type: string
+        default: macos-26
 
 permissions:
   contents: read
@@ -17,124 +15,37 @@ defaults:
     working-directory: ios
 
 jobs:
-  look:
-    # With the simulator of iOS 26. The one of iOS 27 is too much for the small Macs of GitHub: the walk often hangs there.
-    runs-on: macos-26
+  windows:
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - run: Tests/run.sh
-      # In parts, because only finished steps show what they have done.
-      - run: brew install xcodegen
-      - run: UITests/run.sh build
-        timeout-minutes: 20
-      - run: UITests/run.sh boot
-        timeout-minutes: 15
-      - run: UITests/run.sh walk
-        timeout-minutes: 15
-      - if: ${{ !cancelled() }}
-        run: UITests/run.sh film
-        timeout-minutes: 5
-      # The simulator leaves nothing of this Mac for the next step.
-      - if: ${{ !cancelled() }}
-        run: xcrun simctl shutdown all
-        timeout-minutes: 2
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: pictures
-          path: ios/build/pictures
-
-  cached:
-    # Macs with Xcode 27 are few and often busy, so they are asked only for the parts of the engine that nobody has yet.
-    if: inputs.iphone
-    runs-on: ubuntu-latest
-    outputs:
-      key: ${{ steps.key.outputs.key }}
-      missing: ${{ steps.missing.outputs.parts }}
-    steps:
-      - uses: actions/checkout@v7
-      # The engine is built only once, until these files change.
-      - id: key
-        run: echo "key=${{ hashFiles('ios/Engine/fetch.sh', 'ios/Engine/build.sh', 'ios/Engine/*.patch') }}" >> "$GITHUB_OUTPUT"
-      - id: wine
-        uses: actions/cache/restore@v6
-        with:
-          key: engine-wine-${{ steps.key.outputs.key }}
-          path: ios/Engine/out
-          lookup-only: true
-      - id: graphics
-        uses: actions/cache/restore@v6
-        with:
-          key: engine-graphics-${{ steps.key.outputs.key }}
-          path: ios/Engine/out
-          lookup-only: true
-      - id: missing
-        env:
-          WINE: ${{ steps.wine.outputs.cache-hit != 'true' && 'wine' || '' }}
-          GRAPHICS: ${{ steps.graphics.outputs.cache-hit != 'true' && 'graphics' || '' }}
-        run: echo "parts=$(jq -nc '[env.WINE, env.GRAPHICS] - [""]')" | tee -a "$GITHUB_OUTPUT"
-
-  engine:
-    needs: cached
-    if: needs.cached.outputs.missing != '[]'
-    runs-on: xcode-27
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ${{ fromJson(needs.cached.outputs.missing) }}
-    steps:
-      - uses: actions/checkout@v7
-      - run: Engine/fetch.sh source
-
-      # The longest step is kept as soon as it is done, whatever happens later. With these files it ends at once.
-      - if: matrix.part == 'graphics'
-        id: llvm
-        uses: actions/cache/restore@v6
-        with:
-          key: llvm-${{ hashFiles('ios/Engine/source/tools/build/build-llvm-ios.sh') }}
-          path: &llvm |
-            ios/Engine/source/toolchains/llvm-ios-build/.madeira-cache.sha256
-            ios/Engine/source/toolchains/llvm-ios-build/lib/*.a
-            ios/Engine/source/toolchains/llvm-ios-build/include
-            ios/Engine/source/toolchains/llvm-project/llvm/include
-      - if: matrix.part == 'graphics'
-        run: Engine/build.sh llvm
-      - if: matrix.part == 'graphics' && steps.llvm.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.llvm.outputs.cache-primary-key }}
-          path: *llvm
-
-      - run: Engine/build.sh ${{ matrix.part }}
-      - uses: actions/cache/save@v6
-        with:
-          key: engine-${{ matrix.part }}-${{ needs.cached.outputs.key }}
-          path: ios/Engine/out
-
-  iphone:
-    needs: [cached, engine]
-    # Also when nothing of the engine had to be built.
-    if: ${{ !cancelled() && needs.cached.result == 'success' && contains(fromJson('["success", "skipped"]'), needs.engine.result) }}
-    runs-on: macos-26
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
+      - run: UITests/windows.sh boot
       - uses: actions/cache/restore@v6
         with:
-          key: engine-wine-${{ needs.cached.outputs.key }}
+          key: engine-wine-${{ hashFiles('ios/Engine/fetch.sh', 'ios/Engine/build.sh', 'ios/Engine/*.patch') }}
           path: ios/Engine/out
           fail-on-cache-miss: true
       - uses: actions/cache/restore@v6
         with:
-          key: engine-graphics-${{ needs.cached.outputs.key }}
+          key: engine-graphics-${{ hashFiles('ios/Engine/fetch.sh', 'ios/Engine/build.sh', 'ios/Engine/*.patch') }}
           path: ios/Engine/out
           fail-on-cache-miss: true
       - run: Engine/fetch.sh
-      - run: brew install xcodegen && ./build-ipa.sh
-      - uses: actions/upload-artifact@v7
+      - run: brew install xcodegen mingw-w64
+      - run: UITests/windows.sh programs
+      - run: UITests/windows.sh build
+        timeout-minutes: 15
+      - run: UITests/windows.sh install
+        timeout-minutes: 10
+      - run: UITests/windows.sh walk
+        timeout-minutes: 15
+      - if: ${{ !cancelled() }}
+        run: cat build/windows/*Проба*.txt
+      - if: ${{ !cancelled() }}
+        run: UITests/windows.sh check
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
         with:
-          name: Containizer
-          path: ios/build/Containizer.ipa
-          if-no-files-found: error
-          compression-level: 0
+          name: windows
+          path: ios/build/windows
