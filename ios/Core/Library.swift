@@ -132,6 +132,17 @@ enum Library {
         return game
     }
 
+    /// How many bytes the files of a game take. Slow for a game with many files.
+    static func size(of game: Game, _ places: Places) -> Int {
+        let files = FileManager.default.enumerator(at: places.games.appendingPathComponent(game.folder), includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey])
+        var size = 0
+        while let file = files?.nextObject() as? URL {
+            guard let values = try? file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]), values.isRegularFile == true else { continue }
+            size += values.fileSize ?? 0
+        }
+        return size
+    }
+
     /// A free name in "Games" for a folder that is being added.
     static func freeName(_ name: String, _ places: Places) -> URL {
         // Windows does not accept these characters.

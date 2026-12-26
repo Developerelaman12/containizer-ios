@@ -1,5 +1,19 @@
 import Foundation
 
+/// How much room a game takes and gets, in bytes.
+struct Room: Equatable {
+    /// All files of the game.
+    var game: Int
+    /// Free on the storage of the iPhone.
+    var free: Int
+    /// The video chip can read the packed pictures of Windows games. Before the A17 Pro none can: the pictures are unpacked
+    /// there, and take 4 to 8 times more memory.
+    var readsPacked: Bool
+
+    /// iOS closes an app that wants more than about 4 GB on an iPhone with 6 GB.
+    var isTight: Bool { game > 2 << 30 }
+}
+
 /// Everything the engine must know to start one game. The engine reads the names below, see Engine/README.md.
 struct LaunchPlan: Equatable {
     static let screen = (width: 1280, height: 720)
@@ -13,7 +27,7 @@ struct LaunchPlan: Equatable {
     let settings: [String: String]
 
     /// `language` is the first one of the iPhone, such as "ru-KG".
-    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en") {
+    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil) {
         self.game = game
         codeMemory = 512
         let path = "C:\\Games\\" + game.exe.replacingOccurrences(of: "/", with: "\\")
@@ -59,6 +73,20 @@ struct LaunchPlan: Equatable {
             environment["MADEIRA_VCRT_ARM64_KEY"] = "1"
             environment["MADEIRA_VCRT_X64_KEY"] = "1"
         default: break
+        }
+        if let room, room.isTight, game.report.architecture == .x64 {
+            // What does not fit into the memory waits in a file. Some room is left for the iPhone itself.
+            let file = min(8192, room.free >> 20 - 3072)
+            if file >= 1024 { (settings["swap-mb"], settings["swap-mode"]) = (String(file), "2") }
+            environment["MADEIRA_DXMT_RING_TRIM"] = "1"
+            if !room.readsPacked {
+                // Pictures are packed again in the way of the iPhone, and large ones lose the finest of their sizes, which
+                // is hardly seen on such a small screen. This works for those that come at once with their data.
+                environment["MADEIRA_DXMT_BC_ASTC"] = "1"
+                environment["MADEIRA_DXMT_ASTC_CLAMP"] = "1"
+                // The rest stay unpacked, so they lose two sizes to be as small.
+                environment["DXMT_CONFIG"] = "d3d11.mipClampBC=2"
+            }
         }
         self.environment = environment
         self.settings = settings

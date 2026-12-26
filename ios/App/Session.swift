@@ -87,10 +87,11 @@ final class Session {
         guard FileManager.default.isReadableFile(atPath: places.file(of: game).path) else { return fail(.filesGone) }
         phase = .starting(slow: false)
         await ready()
+        let room = await Phone.room(for: game, places)
         if Task.isCancelled { return false }
         note.write(RunningNote(folder: game.folder, shown: false, away: away))
         do {
-            try await engine.start(LaunchPlan(game), limit: choice.limit)
+            try await engine.start(LaunchPlan(game, room: room), limit: choice.limit)
         } catch {
             return fail(.engine(error.localizedDescription), Self.end(of: engine.log()))
         }
