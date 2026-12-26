@@ -23,7 +23,7 @@ final class WineEngine: Engine {
     private var answer: ((Result<Void, Error>) -> Void)?
 
     var view: UIView { picture }
-    var aspect: Double { Picture.aspect }
+    var aspect: Double { Stage.now.aspect }
     var shown: Bool { frames > 0 || winios_surface_present_count() > 0 }
     var frames: UInt64 { madeira_shown_frame_count() }
 
@@ -192,10 +192,7 @@ final class WineEngine: Engine {
     private func pass(_ input: Input) {
         switch input {
         case .point(let x, let y):
-            // The picture may be only a window of the game.
-            var left: Int32 = 0, top: Int32 = 0, width: Int32 = 0, height: Int32 = 0
-            if winios_game_client_rect(&left, &top, &width, &height) == 0 { winios_screen_size(&width, &height) }
-            let place = (x: left + Int32(x * Double(max(width - 1, 0))), y: top + Int32(y * Double(max(height - 1, 0))))
+            let place = Stage.now.pixel(x, y)
             pointer = place
             winios_post_touch_move(place.x, place.y)
         case .turn(let dx, let dy):
@@ -261,6 +258,19 @@ final class WineEngine: Engine {
     }
 }
 
+private extension Stage {
+    static var now: Stage {
+        var left: Int32 = 0, top: Int32 = 0, width: Int32 = 0, height: Int32 = 0
+        winios_screen_size(&width, &height)
+        var stage = Stage(screen: CGSize(width: Int(width), height: Int(height)))
+        // In a tiny window games only try out Direct3D.
+        if winios_game_client_rect(&left, &top, &width, &height) != 0, width >= 160, height >= 120 {
+            stage.window = CGRect(x: Int(left), y: Int(top), width: Int(width), height: Int(height))
+        }
+        return stage
+    }
+}
+
 /// The picture of the game in the middle of a black screen, as large as fits.
 private final class Picture: UIView {
     private final class Surface: UIView {
@@ -268,19 +278,15 @@ private final class Picture: UIView {
         var metal: CAMetalLayer { layer as! CAMetalLayer }
     }
 
-    /// As large as the picture: small windows of a game, like a question, are drawn here too.
+    /// The screen of Windows: small windows of a game, like a question, are drawn here too.
     private let stage = UIView()
     private let surface = Surface()
+    /// The last known window of the game. Its picture stays as it is while a question lies over it.
+    private var shape: CGRect?
     private var link: CADisplayLink?
     private var change: NSObjectProtocol?
 
     static var most: Int { UIScreen.main.maximumFramesPerSecond }
-
-    static var aspect: Double {
-        var width: Int32 = 0, height: Int32 = 0
-        winios_screen_size(&width, &height)
-        return height > 0 ? Double(width) / Double(height) : 16.0 / 9
-    }
 
     init() {
         super.init(frame: .zero)
@@ -314,10 +320,11 @@ private final class Picture: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let aspect = Self.aspect
-        let width = min(bounds.width, bounds.height * aspect), height = width / aspect
+        let screen = Stage.now.screen
+        let width = min(bounds.width, bounds.height * screen.width / screen.height), height = width * screen.height / screen.width
         stage.frame = CGRect(x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: height)
-        surface.frame = stage.bounds
+        let part = Stage(screen: screen, window: shape).picture
+        surface.frame = CGRect(x: part.minX * width, y: part.minY * height, width: part.width * width, height: part.height * height)
         winios_compositor_set_host(Unmanaged.passUnretained(stage).toOpaque(), 1)
     }
 
@@ -337,5 +344,9 @@ private final class Picture: UIView {
         link?.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, most), maximum: most, preferred: most)
     }
 
-    @objc private func tick() {}
+    @objc private func tick() {
+        guard let now = Stage.now.window, now.size != shape?.size else { return }
+        shape = now
+        setNeedsLayout()
+    }
 }

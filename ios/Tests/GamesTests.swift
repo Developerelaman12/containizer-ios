@@ -164,14 +164,12 @@ func gamesTests() {
         equal(LaunchPlan(unity).environment["MADEIRA_REAL_SUSPEND"], "1")
         var old = game
         old.report.architecture = .x86
-        old.report.engine = .clickteam
         old.report.delphi = true
         equal(LaunchPlan(old).environment["MADEIRA_LAUNCH_32BIT"], "1")
         equal(LaunchPlan(old).environment["MADEIRA_WOW_KEEP_ALERT"], "1")
         equal(LaunchPlan(old).environment["FEX_X87REDUCEDPRECISION"], "0")
         equal(LaunchPlan(old).settingsFile, """
         # Written by Containizer before every start.
-        env.MADEIRA_GAME_WINDOWS = 0
         env.MADEIRA_WOW_MIN_FREE_GB = 0
         env.MADEIRA_WOW_MIN_MAP_GB = 1
 

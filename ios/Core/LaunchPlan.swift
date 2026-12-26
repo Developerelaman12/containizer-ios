@@ -51,10 +51,6 @@ struct LaunchPlan: Equatable {
         }
         // Such a program copies memory with floating numbers, which must not be rounded then.
         if game.report.delphi { environment["FEX_X87REDUCEDPRECISION"] = "0" }
-        if game.report.engine == .clickteam {
-            // The game draws in a window inside of its main one, and the engine lays that one, all white, over the picture.
-            settings["env.MADEIRA_GAME_WINDOWS"] = "0"
-        }
         switch game.report.engine {
         // The garbage collector of such a game stops all threads and reads their stacks: they must really stand still.
         case .unityIl2cpp: environment["MADEIRA_REAL_SUSPEND"] = "1"
