@@ -40,9 +40,12 @@ final class Session {
     private let settings: PerGame<GameSettings>
     private let places: Places
     private let note: Note<RunningNote>
+    /// What else must be done as soon as the iPhone can reach itself.
+    private let ready: () async -> Void
     private var frozen = false
 
-    init(_ game: Game?, place: Place, pads: PadStore, settings: PerGame<GameSettings>, places: Places) {
+    init(_ game: Game?, place: Place, pads: PadStore, settings: PerGame<GameSettings>, places: Places, ready: @escaping () async -> Void = {}) {
+        self.ready = ready
         (self.game, self.place, self.pads, self.settings, self.places) = (game, place, pads, settings, places)
         note = RunningNote.keep(places)
         controls = Controls(pads.load(game)) { input in
@@ -83,6 +86,8 @@ final class Session {
         }
         guard FileManager.default.isReadableFile(atPath: places.file(of: game).path) else { return fail(.filesGone) }
         phase = .starting(slow: false)
+        await ready()
+        if Task.isCancelled { return false }
         note.write(RunningNote(folder: game.folder, shown: false, away: away))
         do {
             try await engine.start(LaunchPlan(game), limit: choice.limit)

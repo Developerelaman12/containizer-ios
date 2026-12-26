@@ -6,6 +6,7 @@ struct PhoneScreen: View {
     @State private var hasKey = PairingStore.hasKey
     @State private var choosing = false
     @State private var making = false
+    @State private var signingIn = false
     @State private var keyMessage: String?
 
     var body: some View {
@@ -14,6 +15,8 @@ struct PhoneScreen: View {
                 making = false
                 hasKey = PairingStore.hasKey
             }
+        } else if signingIn {
+            SignInScreen(renewal: model.renewal) { signingIn = false }
         } else {
             page
         }
@@ -33,6 +36,7 @@ struct PhoneScreen: View {
                     Text(hasKey ? "Встроен. Ключ для запуска есть." : "Встроен. Для запуска нужен ключ. " + PairingKey.advice(phoneMakesIt: model.engine.makesKeys)).font(.text)
                     KeyButtons(makes: model.engine.makesKeys, make: { making = true }, choose: { choosing = true })
                     if let keyMessage { Text(keyMessage).font(.strong) }
+                    RenewalView(renewal: model.renewal) { signingIn = true }
                     Text("Управление").font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
                     Text("Кнопки поверх игры. Попробуйте их на тестовой площадке и настройте под себя: так они будут выглядеть во всех играх, где вы не меняли их отдельно.").font(.text)
                     Button("Попробовать") { model.practice() }.buttonStyle(Pill(filled: false, tint: .white))

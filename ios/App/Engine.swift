@@ -67,7 +67,9 @@ protocol Engine: AnyObject {
 enum EngineChoice {
     #if ENGINE
     static let engine: any Engine = WineEngine()
+    static let signer: any Signer = PhoneSigner()
     #else
     static let engine: any Engine = DemoEngine()
+    static let signer: any Signer = DemoSigner()
     #endif
 }

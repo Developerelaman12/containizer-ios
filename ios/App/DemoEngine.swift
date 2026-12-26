@@ -75,4 +75,40 @@ final class DemoEngine: Engine {
     func setLimit(_ limit: Int) {}
     func log() -> String { "err:seh:dispatch_exception access violation at 0000000140001000" }
 }
+
+/// Plays Apple and an app that has DAYS left. Any name and password are good, and so is the code 123456.
+@MainActor
+final class DemoSigner: Signer {
+    private(set) var permissions: [Data] = []
+
+    init() {
+        if let days = Double(ProcessInfo.processInfo.environment["DAYS"] ?? "") { permissions = [Self.permission(days, id: "in the app")] }
+    }
+
+    private static func permission(_ days: Double, id: String) -> Data {
+        let list: [String: Any] = [
+            "UUID": id, "CreationDate": Date(timeIntervalSinceNow: (days - 7) * 86_400), "ExpirationDate": Date(timeIntervalSinceNow: days * 86_400),
+            "Entitlements": ["application-identifier": "TEAM.app.containizer"],
+        ]
+        return (try? PropertyListSerialization.data(fromPropertyList: list, format: .xml, options: 0)) ?? Data()
+    }
+
+    func signIn(_ appleId: String, _ password: String, team: String, ask: @escaping @MainActor (AppleQuestion) async -> AppleAnswer) async throws -> Data {
+        try? await Task.sleep(for: .seconds(2))
+        var wrong: String?
+        while true {
+            let answer = await ask(AppleQuestion(way: .device, numbers: [.init(id: 1, text: "+996 ••• ••• •12")], wrong: wrong))
+            guard let code = answer.code else { throw AppleTrouble.stopped }
+            if code == "123456" { return Data(#"{"apple_id":"\#(appleId)"}"#.utf8) }
+            wrong = "Wrong code"
+        }
+    }
+
+    func renew(_ permission: Data, with account: Data) async throws -> Data {
+        try? await Task.sleep(for: .seconds(2))
+        return Self.permission(7, id: "new")
+    }
+
+    func install(_ permission: Data) async throws { try? await Task.sleep(for: .seconds(1)) }
+}
 #endif

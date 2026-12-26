@@ -2,25 +2,34 @@ import Security
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Keeps the key of `PairingKey` where only this app on this iPhone can read it.
-enum PairingStore {
-    private static let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "pairing", kSecAttrAccount: "this iPhone"]
+/// A place in the Keychain that only this app on this iPhone can read.
+struct Safe {
+    let name: String
+    private var query: [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: name, kSecAttrAccount: "this iPhone"] }
 
-    static var hasKey: Bool { read() != nil }
-
-    static func read() -> Data? {
+    func read() -> Data? {
         var found: CFTypeRef?
         let request = query.merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 }
         return SecItemCopyMatching(request as CFDictionary, &found) == errSecSuccess ? found as? Data : nil
     }
 
-    /// False if this is not a key or it could not be kept.
-    static func keep(_ data: Data) -> Bool {
-        guard PairingKey.isValid(data) else { return false }
-        SecItemDelete(query as CFDictionary)
+    func keep(_ data: Data) -> Bool {
+        clear()
         let item = query.merging([kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]) { $1 }
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
+
+    func clear() { SecItemDelete(query as CFDictionary) }
+}
+
+/// Keeps the key of `PairingKey`.
+enum PairingStore {
+    private static let safe = Safe(name: "pairing")
+
+    static var hasKey: Bool { read() != nil }
+    static func read() -> Data? { safe.read() }
+    /// False if this is not a key or it could not be kept.
+    static func keep(_ data: Data) -> Bool { PairingKey.isValid(data) && safe.keep(data) }
 
     /// A computer leaves the key in Documents, where other apps could read it. It moves to the Keychain.
     static func takeIn(from documents: URL) {
