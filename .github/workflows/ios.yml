@@ -18,7 +18,8 @@ defaults:
 
 jobs:
   look:
-    runs-on: xcode-27
+    # With the simulator of iOS 26. The one of iOS 27 is too much for the small Macs of GitHub: the walk often hangs there.
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

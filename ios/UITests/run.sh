@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Walks through the app in the simulator and puts a picture of every screen into build/pictures.
-# Needs a Mac with Xcode 27 and XcodeGen, but not the engine.
+# Needs a Mac with Xcode 26 or 27 and XcodeGen, but not the engine.
 #   run.sh build   the app and the walk
 #   run.sh boot    the simulator, with the app and a few games in it
 #   run.sh walk
-#   run.sh film    the opening, which is over before the walk can take a picture
+#   run.sh film    the opening
 # All of them without a word. PHONE is the name of another simulator.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,7 +38,7 @@ do_film() {
     local camera=$!
     sleep 5
     xcrun simctl launch --terminate-running-process "$id" app.containizer
-    sleep 15
+    sleep 25
     kill -INT $camera
     wait $camera
 }
