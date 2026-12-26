@@ -53,6 +53,8 @@ final class Tour: XCTestCase {
         try see("Включите Clash Mi", "step 2")
         try see("Выключите его на минуту", "step 3")
         try see("Запускаю", "start")
+        // The game lies under that text already, and a touch would come too early.
+        XCTAssert(app.staticTexts["Запускаю…"].waitForNonExistence(withTimeout: 60))
         try see("Это не игра", "play")
         touch(controls.services[.menu]!)
         try tap("30")
