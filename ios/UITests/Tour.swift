@@ -102,6 +102,9 @@ final class Tour: XCTestCase {
         try write("secret", in: app.secureTextFields.firstMatch)
         try tap("Войти")
         try see("Нажмите там «Разрешить»", "Apple wants a code")
+        // iOS offers to keep the password, and its window lies over the field for a moment.
+        let no = app.buttons["Not Now"].firstMatch
+        if no.waitForExistence(timeout: 10) { no.tap() }
         try write("111111", in: app.textFields.firstMatch)
         try tap("Готово")
         try see("Код не подошёл", "a wrong code")
