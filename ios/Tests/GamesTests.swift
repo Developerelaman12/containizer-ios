@@ -56,6 +56,8 @@ func gamesTests() {
         equal(try report(put(program(machine: PeFile.i386, tail: mark), "a.exe", in: click)).engine, .clickteam)
         equal(try report(put(program(machine: PeFile.i386, tail: Array("PAMU....".utf8)), "b.exe", in: click)).engine, .clickteam)
         equal(try report(put(program(tail: [1, 2, 3]), "c.exe", in: click)).engine, nil)
+        put(Data(mark), "D.dat", in: click)
+        equal(try report(put(program(machine: PeFile.i386), "d.exe", in: click)).engine, .clickteam)
     }
     test("Delphi is known by its code") {
         let dir = folder("delphi")
