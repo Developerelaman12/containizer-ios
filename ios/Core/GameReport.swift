@@ -62,4 +62,6 @@ struct GameReport: Codable, Equatable {
     /// Set only when the files point to exactly one. Otherwise the first launch decides.
     var graphicsApi: GraphicsApi?
     var findings: [Finding]
+    /// A 32-bit program made with Delphi, like the old GameMaker.
+    var delphi = false
 }

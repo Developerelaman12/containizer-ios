@@ -10,6 +10,7 @@
 В git этого нет, загрузки проверяются по контрольным суммам. Наши здесь:
 
 - `WineEngine.swift`: запуск, ввод, картинка, пауза, звук и предел кадров. `Gamepads.swift`: геймпады, для игры это геймпады Xbox.
+- `UntriedRepairs.swift`: что в движке выключено, потому что авторы ещё не проверяли это на iPhone.
 - `Bridge.h`, `Shims.swift`, `NoFex.c`: то, что файлы движка ждут от приложения вокруг себя.
 - `embed.sh`: при сборке кладёт файлы движка в приложение.
 
@@ -33,11 +34,14 @@
 | `MADEIRA_SESSION_HZ` | частота экрана |
 | `MADEIRA_DESKTOP=0` | без рабочего стола, сразу игра |
 | `MADEIRA_NO_STEAM_IDENTITY` | не выдавать запуск за Steam |
+| `MADEIRA_PLAIN_DIR_LINKS` | показывать `C:\Games` обычной папкой, а не ссылкой |
+| `MADEIRA_WGI_HOST_PADS` | геймпады и для игр, которые ищут их через Windows.Gaming.Input |
 | `DXMT_CENSUS_THROTTLE` | реже считать память видеокарты |
 | `WINE_IOS_JIT_*` | где лежит память для кода |
 | `MADEIRA_REAL_SUSPEND` | Unity IL2CPP: останавливать потоки по-настоящему, иначе ломается сборщик мусора |
 | `MADEIRA_VCRT_ARM64_KEY`, `_X64_KEY` | Unreal: сказать стартовой программе, что библиотеки Visual C++ есть |
 | `MADEIRA_LAUNCH_32BIT`, `env.MADEIRA_WOW_MIN_*` | 32-битные игры: оставить им 4 ГБ адресов |
+| `FEX_X87REDUCEDPRECISION=0` | Delphi и старый GameMaker: точные дробные числа, иначе портится текст |
 | `env.DXMT_WAIT_ON_ADDRESS = 0` | Clickteam: иначе графика виснет на старте |
 | `env.MADEIRA_GAME_WINDOWS = 0` | Clickteam: иначе белое окно закрывает картинку |
 
@@ -48,7 +52,7 @@
 - **Три файла берутся не из выпуска, а из репозитория** (см. `fetch.sh`): в выпуске они подходят только компьютеру его авторов.
 - **FEX для iOS не собирается.** Он нужен лишь проверке авторов, а игры переводит тот FEX, что лежит среди файлов Windows.
 - **LLVM собирается дважды и дольше всего остального.** Он входит в DXMT. GitHub хранит его отдельно от остального.
-- **Другой выпуск:** поменяйте адреса и суммы в `fetch.sh`, удалите `source`, `runtime` и `out`, соберите. Затем сверьте `Bridge.h` с `Madeira-Bridging-Header.h`, список файлов в `project-engine.yml` с проектом авторов и имена из таблицы.
+- **Другой выпуск:** поменяйте адреса и суммы в `fetch.sh`, удалите `source`, `runtime` и `out`, соберите. Затем сверьте `Bridge.h` с `Madeira-Bridging-Header.h`, список файлов в `project-engine.yml` с проектом авторов, `UntriedRepairs.swift` с `TestDefaults.swift` и имена из таблицы.
 
 ## Лицензии
 
