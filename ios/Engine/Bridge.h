@@ -19,3 +19,6 @@ void madeira_audio_set_paused(int on);
 int madeira_audio_background(int keep, int mute, int stop);
 void madeira_audio_resume_after_interruption(void);
 int madeira_audio_check(void);
+
+// Ours, from inner-window.patch.
+void winios_place_inner_layers(void);

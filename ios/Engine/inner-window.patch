@@ -1,0 +1,231 @@
+--- a/app/Madeira/IOSDisplayShim.m
++++ b/app/Madeira/IOSDisplayShim.m
+@@ -176,6 +176,8 @@
+ // Both kinds of session: the driver logs what happens to a swapchain's window
+ // ([swap-win] lines, Winios.m / driver_ios.c).
+ extern void winios_note_swapchain_hwnd(void *hwnd);
++// Containizer 2026-12-26: a window that draws inside the window of the game has a layer of its own (Winios.m).
++extern CAMetalLayer *winios_inner_layer_for_hwnd(void *hwnd);
+ 
+ static macdrv_metal_device my_create_metal_device(void) {
+     // DXMT also has a separate code path that creates its own MTLDevice;
+@@ -198,6 +200,8 @@
+             NSLog(@"[madeira-display] desktop metal layer creation failed for hwnd=%p", hwnd);
+         return layer;
+     }
++    CAMetalLayer *inner = winios_inner_layer_for_hwnd(hwnd);
++    if (inner) return inner;
+     pthread_mutex_lock(&g_lock);
+     CAMetalLayer *layer = g_layer;
+     pthread_mutex_unlock(&g_lock);
+--- a/app/Madeira/Winios/Winios.m
++++ b/app/Madeira/Winios/Winios.m
+@@ -497,6 +497,7 @@
+ 
+ extern void winios_drv_note_picture(void *moved);   /* driver_ios.c */
+ extern void *winios_drv_top_window(void *hwnd);
++extern void *winios_drv_outer_window(void *hwnd);
+ 
+ /* IOSDisplayShim.m, on the Wine thread that creates the swapchain. */
+ void winios_note_swapchain_hwnd(void *hwnd) {
+@@ -1187,6 +1188,17 @@
+ static NSMutableDictionary<NSNumber *, CAMetalLayer *> *g_metal_layers; /* hwnd → Metal layer */
+ static NSHashTable<CAMetalLayer *> *g_vulkan_layers; /* weak identities; main thread only */
+ static NSMutableDictionary<NSNumber *, NSValue *> *g_client_rects;      /* hwnd → client px rect */
++/* Containizer 2026-12-26: A PICTURE INSIDE THE PICTURE. A game session has one Metal layer, and every swapchain presented
++ * into it. JR's draws its menus with Direct3D 11 in the window of the game and its 3D scenes with Direct3D 9 in a child
++ * of that window, twice as wide and as high as the parent. Windows shows the corner that fits into the parent. Here the
++ * whole child was squeezed into the screen, and the two pictures took turns. A child like that now gets a layer of its
++ * own. It lies on the layer of the game where Windows would show it and ends at its edges. */
++@interface ContainizerInnerLayer : CAMetalLayer
++@property (nonatomic, copy) NSNumber *outer;   /* the window that it lies in */
++@end
++@implementation ContainizerInnerLayer
++@end
++static NSMutableDictionary<NSNumber *, ContainizerInnerLayer *> *g_inner_layers;   /* hwnd → its layer; main thread only */
+ static NSNumber *g_game_input_key;       /* HWND using the fullscreen game layer */
+ static BOOL g_game_input_hidden;
+ /* Desktop fit state (winios_desktop_fit below), main thread only. */
+@@ -1627,7 +1639,7 @@
+     void *top = winios_drv_top_window(hwnd);
+     dispatch_async(dispatch_get_main_queue(), ^{
+         NSNumber *key = @((uintptr_t)hwnd);
+-        if (![g_game_input_key isEqual:key]) {
++        if (!g_inner_layers[key] && ![g_game_input_key isEqual:key]) {   /* touches belong to the window around it */
+             g_game_input_key = key;
+             g_game_input_hidden = NO;
+         }
+@@ -1681,6 +1693,8 @@
+         g_game_input_key = nil;
+         [g_game_metal removeAllObjects];
+         [g_game_tops removeAllObjects];
++        for (CALayer *l in g_inner_layers.allValues) [l removeFromSuperlayer];
++        [g_inner_layers removeAllObjects];
+         winios_cover_forget_all();
+         g_cover_picture = NO;
+         if (g_comp_game) winios_drop_compositor("new session");
+@@ -1838,6 +1852,8 @@
+         if ([g_game_input_key isEqual:key]) g_game_input_key = nil;
+         [g_game_metal removeObject:key];
+         [g_game_tops removeObjectForKey:key];
++        [g_inner_layers[key] removeFromSuperlayer];
++        [g_inner_layers removeObjectForKey:key];
+         [g_client_rects removeObjectForKey:key];
+         /* cover-window: Wine reuses handle values, a new window must start clean */
+         [g_cover_armed removeObject:key]; [g_cover_due removeObject:key]; [g_cover_content removeObject:key];
+@@ -2067,6 +2083,13 @@
+     if (!on || !layer) return;
+     id l = (__bridge id)layer;
+     if ([l isKindOfClass:[MadeiraWindowMetalLayer class]] && [(MadeiraWindowMetalLayer *)l madeiraWindowHidden]) return;
++    /* Containizer 2026-12-26: a game that shows two pictures has not shown two frames. */
++    static _Atomic int around;
++    if (![l isKindOfClass:[ContainizerInnerLayer class]]) atomic_store_explicit(&around, 1, memory_order_relaxed);
++    else if (atomic_exchange_explicit(&around, 0, memory_order_relaxed)) {
++        atomic_fetch_add_explicit(&g_hidden_layer_frames, 1, memory_order_relaxed);
++        return;
++    }
+     unsigned long long i = atomic_fetch_add_explicit(&g_frame_claim, 1, memory_order_relaxed);
+     unsigned slot = (unsigned)(i % MADEIRA_FRAME_RING);
+     atomic_store_explicit(&g_frame_ring[slot].key, (uintptr_t)layer, memory_order_relaxed);
+@@ -2260,6 +2283,65 @@
+     return result;
+ }
+ 
++/* Containizer 2026-12-26, main thread: also called by the app when it has moved the layer of the game. */
++void winios_place_inner_layers(void) {
++    CAMetalLayer *game = g_inner_layers.count ? madeira_display_layer() : nil;
++    if (!game) return;
++    [CATransaction begin];
++    [CATransaction setDisableActions:YES];
++    for (NSNumber *key in g_inner_layers) {
++        ContainizerInnerLayer *ml = g_inner_layers[key];
++        CGRect in = g_client_rects[key].CGRectValue, around = g_client_rects[ml.outer].CGRectValue;
++        if (CGRectIsEmpty(in) || CGRectIsEmpty(around)) continue;
++        CGFloat x = game.bounds.size.width / around.size.width, y = game.bounds.size.height / around.size.height;
++        ml.frame = CGRectMake((in.origin.x - around.origin.x) * x, (in.origin.y - around.origin.y) * y,
++                              in.size.width * x, in.size.height * y);
++    }
++    [CATransaction commit];
++}
++
++/* Containizer 2026-12-26: called by IOSDisplayShim in a game session, on the Wine thread that makes a swapchain for this
++ * window. The layer of a window inside the window of the game, nil for any other. */
++CAMetalLayer *winios_inner_layer_for_hwnd(void *hwnd) {
++    void *outer = winios_drv_outer_window(hwnd);
++    if (!outer) return nil;
++    __block ContainizerInnerLayer *result = nil;
++    void (^make)(void) = ^{
++        NSNumber *key = @((uintptr_t)hwnd);
++        CAMetalLayer *game = madeira_display_layer();
++        CGSize size = g_client_rects[key].CGRectValue.size;
++        if (!game || size.width < 1 || size.height < 1) return;
++        ContainizerInnerLayer *ml = g_inner_layers[key];
++        [CATransaction begin];
++        [CATransaction setDisableActions:YES];
++        if (!ml) {
++            ml = [ContainizerInnerLayer layer];
++            ml.hidden = YES;   /* winios_drv_note_picture tells whether the window is shown */
++            ml.device = game.device;
++            ml.pixelFormat = MTLPixelFormatBGRA8Unorm;
++            ml.opaque = YES;
++            /* like the app does for the layer of the game: iOS must not pace the frames itself */
++            if ([ml respondsToSelector:NSSelectorFromString(@"setDisplaySyncEnabled:")])
++                [ml setValue:@NO forKey:@"displaySyncEnabled"];
++            if (!g_inner_layers) g_inner_layers = [NSMutableDictionary new];
++            g_inner_layers[key] = ml;
++            game.masksToBounds = YES;
++            [game addSublayer:ml];
++            fprintf(stderr, "[inner-window] hwnd=%p %.0fx%.0f draws inside hwnd=%p, in a layer of its own\n",
++                    hwnd, size.width, size.height, outer);
++            fflush(stderr);
++        }
++        ml.outer = @((uintptr_t)outer);
++        ml.drawableSize = size;   /* Direct3D 9 squeezes its picture into the size that it finds */
++        [CATransaction commit];
++        result = ml;
++    };
++    if ([NSThread isMainThread]) make();
++    else dispatch_sync(dispatch_get_main_queue(), make);
++    if (result) winios_drv_note_picture(hwnd);
++    return result;
++}
++
+ /* Vulkan preserves the Wine client-pixel extent independently of the
+  * compositor's point placement. Do not change the DXMT-only layer path.
+  * Weak layer identities avoid carrying the Vulkan flag across HWND reuse. */
+@@ -2289,6 +2371,15 @@
+ void winios_window_visibility(HWND hwnd, int visible) {
+     dispatch_async(dispatch_get_main_queue(), ^{
+         if ([g_game_input_key isEqual:@((uintptr_t)hwnd)]) g_game_input_hidden = !visible;
++        ContainizerInnerLayer *inner = g_inner_layers[@((uintptr_t)hwnd)];
++        if (inner && inner.hidden != !visible) {
++            [CATransaction begin];
++            [CATransaction setDisableActions:YES];
++            inner.hidden = !visible;
++            [CATransaction commit];
++            static unsigned said;
++            if (++said <= 64) fprintf(stderr, "[inner-window] hwnd=%p %s\n", hwnd, visible ? "shown" : "hidden");
++        }
+         CALayer *l = g_layers[@((uintptr_t)hwnd)];
+         if (!l) return;
+         BOOL hidden = !visible || CGRectIsEmpty(l.bounds);
+@@ -2318,6 +2409,7 @@
+         NSNumber *key = @((uintptr_t)hwnd);
+         if (!g_client_rects) g_client_rects = [NSMutableDictionary new];
+         g_client_rects[key] = [NSValue valueWithCGRect:CGRectMake(cx, cy, cw, ch)];
++        winios_place_inner_layers();
+         CALayer *l = g_layers[key];
+         if (!l) return;
+         g_px_rects[key] = [NSValue valueWithCGRect:CGRectMake(x, y, w, h)];
+@@ -2348,6 +2440,7 @@
+         NSNumber *key = @((uintptr_t)hwnd);
+         if (!g_client_rects) g_client_rects = [NSMutableDictionary new];
+         g_client_rects[key] = [NSValue valueWithCGRect:CGRectMake(cx, cy, cw, ch)];
++        winios_place_inner_layers();
+         if ([g_game_input_key isEqual:key]) g_game_input_hidden = !visible;
+         if (g_comp_game) {   /* game-mode windows, see winios_game_window_shown */
+             g_px_rects[key] = [NSValue valueWithCGRect:CGRectMake(x, y, w, h)];
+--- a/build/win32u-unix/driver_ios.c
++++ b/build/win32u-unix/driver_ios.c
+@@ -1659,6 +1659,20 @@
+     free( children );
+ }
+ 
++/* Containizer 2026-12-26: a game can draw in its window and, with another swapchain, in a child of it (Winios.m,
++ * ContainizerInnerLayer). The window that such a child lies in, 0 for any other window. */
++HWND winios_drv_outer_window( HWND hwnd )
++{
++    HWND other, outer = 0;
++    int i;
++
++    if (!winios_swapchain_hwnd_at) return 0;
++    for (i = 0; i < IOS_TINY_SLOTS; i++)
++        if ((other = winios_swapchain_hwnd_at( i )) && is_child( other, hwnd ) && (!outer || is_child( other, outer )))
++            outer = other;
++    return outer;
++}
++
+ /* Containizer 2026-12-26: the app has to know where on the screen of Windows a game draws. It was told only about
+  * top-level windows, so when a game draws in a child window (Clickteam), touches went astray. This tells it the place of
+  * the swapchain's window, on the thread that makes the swapchain or has just moved the window or a parent of it. */
+@@ -1677,6 +1691,8 @@
+         if (!winios_drv_screen_rects( hwnd, NULL, &rects )) continue;
+         winios_window_geometry( hwnd, v->left, v->top, v->right - v->left, v->bottom - v->top,
+                                 c->left, c->top, c->right - c->left, c->bottom - c->top );
++        if (winios_window_visibility && winios_drv_outer_window( hwnd ))
++            winios_window_visibility( hwnd, is_window_visible( hwnd ) );
+     }
+ }
+ 
+@@ -1896,7 +1912,10 @@
+         int slot = winios_swap_win( hwnd );
+         if (slot) winios_swap_win_pos( slot, hwnd, insert_after, swp_flags, new_rects );
+     }
+-    winios_drv_note_picture( hwnd );
++    /* JR's calls SetWindowPos in every frame without changing anything */
++    if ((swp_flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE) ||
++        (swp_flags & (SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_HIDEWINDOW)))
++        winios_drv_note_picture( hwnd );
+ }
+ #endif
+ 

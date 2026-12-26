@@ -325,6 +325,7 @@ private final class Picture: UIView {
         stage.frame = CGRect(x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: height)
         let part = Stage(screen: screen, window: shape).picture
         surface.frame = CGRect(x: part.minX * width, y: part.minY * height, width: part.width * width, height: part.height * height)
+        winios_place_inner_layers()
         winios_compositor_set_host(Unmanaged.passUnretained(stage).toOpaque(), 1)
     }
 
