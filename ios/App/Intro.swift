@@ -4,24 +4,35 @@ import SwiftUI
 /// A tap skips it. With less motion chosen in the settings of iOS it ends at once.
 struct Intro: View {
     let end: () -> Void
-    @State private var started = Date()
+    @State private var clock = MovieClock()
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let time = timeline.date.timeIntervalSince(started)
+            let time = clock.time(at: timeline.date)
             Canvas(opaque: false) { context, size in IntroMovie.shared.draw(&context, size, time) }
                 .opacity(1 - IntroMovie.part(time, IntroMovie.hold, IntroMovie.end))
+                .onChange(of: still || time >= IntroMovie.end, initial: true) { _, over in if over { end() } }
         }
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture(perform: end)
         .accessibilityHidden(true)
-        .task {
-            started = Date()
-            if !still { try? await Task.sleep(for: .seconds(IntroMovie.end)) }
-            end()
-        }
+    }
+}
+
+/// The phone is busy while it opens the app. Every picture moves the movie by a moment at most, so none of it is lost.
+@MainActor
+private final class MovieClock {
+    /// The first moment is black, like the launch screen, which iOS is still taking away.
+    private var time = -0.3
+    private var last: Date?
+
+    /// Asked again for the same date, it gives the same time.
+    func time(at date: Date) -> Double {
+        if let last, date > last { time += min(date.timeIntervalSince(last), 0.05) }
+        last = max(date, last ?? date)
+        return time
     }
 }
 

@@ -11,8 +11,9 @@ final class Tour: XCTestCase {
         // Long enough for a slow Mac to take a picture of every step before a game.
         app.launchEnvironment["STEP"] = "20"
         app.launch()
-        // The opening covers the app, but not for the eyes of this test.
-        sleep(5)
+        try picture("opening")
+        // A touch skips what is left of it.
+        app.tap()
         try picture("games")
         try tap("Старый маяк")
         try picture("another game")
