@@ -61,8 +61,8 @@ struct MainScreen: View {
         if let message = model.message {
             Text(message).font(.strong).foregroundStyle(.white)
                 .padding(.horizontal, 22).padding(.vertical, 14)
-                .background(Color.ink, in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.25)))
+                .background(Color.ink, in: Capsule.round)
+                .overlay(Capsule.round.strokeBorder(Color.white.opacity(0.25)))
                 .padding(16)
                 .onTapGesture { model.message = nil }
                 .task(id: message) {
@@ -96,8 +96,8 @@ private struct TopBar: View {
             Text(title).font(.strong)
                 .foregroundStyle(selected ? (dark ? Color.ink : .white) : (dark ? .white : Color.ink))
                 .padding(.horizontal, 16).frame(minHeight: 44)
-                .background(selected ? (dark ? Color.white : .ink) : .clear, in: Capsule())
-                .contentShape(Capsule())
+                .background(selected ? (dark ? Color.white : .ink) : .clear, in: Capsule.round)
+                .contentShape(Capsule.round)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -108,7 +108,7 @@ private struct TopBar: View {
 private struct Clock: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
-            Text(context.date.formatted(date: .omitted, time: .shortened) + battery).font(.strong).monospacedDigit()
+            Text(context.date.formatted(date: .omitted, time: .shortened) + battery).font(.strong)
         }
         .onAppear { UIDevice.current.isBatteryMonitoringEnabled = true }
     }

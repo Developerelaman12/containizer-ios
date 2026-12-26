@@ -22,7 +22,7 @@ struct GameScreen: View {
         .defersSystemGestures(on: .all)
         .overlay(alignment: .bottom) {
             if let message = session.message {
-                Text(message).font(.strong).foregroundStyle(.white).padding(14).background(Color.panel, in: Capsule()).padding()
+                Text(message).font(.strong).foregroundStyle(.white).padding(14).background(Color.panel, in: Capsule.round).padding()
                     .onTapGesture { session.message = nil }
             }
         }

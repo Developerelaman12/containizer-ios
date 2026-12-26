@@ -32,6 +32,9 @@ jobs:
       - run: UITests/run.sh walk
         timeout-minutes: 15
       - if: ${{ !cancelled() }}
+        run: UITests/run.sh film
+        timeout-minutes: 5
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: pictures

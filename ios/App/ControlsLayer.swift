@@ -37,9 +37,9 @@ struct ControlsLayer: View {
             }
             Button("Готово", action: session.endEditing)
                 .font(.face(.bold, 14)).foregroundStyle(.black).padding(.horizontal, 18).frame(height: 48)
-                .background(Color.brand, in: Capsule())
+                .background(Color.brand, in: Capsule.round)
         }
-        .padding(4).background(Color.panel, in: Capsule())
+        .padding(4).background(Color.panel, in: Capsule.round)
         .padding(8).padding(.bottom, below ? 14 : 0)
         .frame(maxHeight: .infinity, alignment: below ? .bottom : .top)
     }

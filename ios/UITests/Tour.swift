@@ -8,9 +8,10 @@ final class Tour: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         self.app = app
+        // Long enough for a slow Mac to take a picture of every step before a game.
+        app.launchEnvironment["STEP"] = "20"
         app.launch()
-        try picture("opening")
-        // It covers the app, but not for the eyes of this test.
+        // The opening covers the app, but not for the eyes of this test.
         sleep(5)
         try picture("games")
         try tap("Старый маяк")
@@ -91,7 +92,7 @@ final class Tour: XCTestCase {
 
     @MainActor
     private func wait(for element: XCUIElement) throws {
-        guard !element.waitForExistence(timeout: 20) else { return }
+        guard !element.waitForExistence(timeout: 60) else { return }
         try picture("stopped here")
         XCTFail("There is no \(element)")
     }

@@ -4,7 +4,8 @@
 #   run.sh build   the app and the walk
 #   run.sh boot    the simulator, with the app and a few games in it
 #   run.sh walk
-# All three without a word. PHONE is the name of another simulator.
+#   run.sh film    the opening, which is over before the walk can take a picture
+# All of them without a word. PHONE is the name of another simulator.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 phone=${PHONE:-iPhone 17e} # Its screen is as large as that of an iPhone 13 Pro.
@@ -32,5 +33,15 @@ do_walk() {
     TEST_RUNNER_PICTURES=$PWD/build/pictures xcode test-without-building
 }
 
-[ $# -gt 0 ] || set -- build boot walk
+do_film() {
+    xcrun simctl io "$id" recordVideo --codec h264 --force build/pictures/opening.mov &
+    local camera=$!
+    sleep 5
+    xcrun simctl launch --terminate-running-process "$id" app.containizer
+    sleep 15
+    kill -INT $camera
+    wait $camera
+}
+
+[ $# -gt 0 ] || set -- build boot walk film
 for part; do "do_$part"; done
