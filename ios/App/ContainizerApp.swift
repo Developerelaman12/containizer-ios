@@ -11,7 +11,8 @@ struct ContainizerApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                MainScreen(model: model)
+                // It is taller than what the keyboard leaves free, and it must not push the game over it out of the screen.
+                MainScreen(model: model).frame(minHeight: 0)
                 if let session = model.session {
                     GameScreen(session: session, close: model.endSession).id(ObjectIdentifier(session))
                 }
