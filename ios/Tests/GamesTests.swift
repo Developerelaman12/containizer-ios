@@ -57,6 +57,14 @@ func gamesTests() {
         equal(try report(put(program(machine: PeFile.i386, tail: Array("PAMU....".utf8)), "b.exe", in: click)).engine, .clickteam)
         equal(try report(put(program(tail: [1, 2, 3]), "c.exe", in: click)).engine, nil)
     }
+    test("Delphi is known by its code") {
+        let dir = folder("delphi")
+        let code: [UInt8] = [0xdf, 0x28, 0xdf, 0x68, 0x08, 0xdf, 0x68, 0x10, 0xdf, 0x68, 0x18]
+        equal(try report(put(program(machine: PeFile.i386, tail: [0] + code), "a.exe", in: dir)).delphi, true)
+        equal(try report(put(program(machine: PeFile.i386, tail: code.reversed()), "b.exe", in: dir)).delphi, false)
+        // A 64-bit program does not copy like this.
+        equal(try report(put(program(tail: code), "c.exe", in: dir)).delphi, false)
+    }
     test("mods, starters and anti-cheat are noticed") {
         let dir = folder("extra")
         put("dxgi.dll", in: dir)
@@ -148,6 +156,7 @@ func gamesTests() {
         equal(plan.environment["MADEIRA_WORKDIR"], "C:\\Games\\My Game\\bin")
         equal(plan.environment["MADEIRA_LAUNCH_32BIT"], nil)
         equal(plan.environment["MADEIRA_REAL_SUSPEND"], nil)
+        equal(plan.environment["FEX_X87REDUCEDPRECISION"], nil)
         equal(plan.settings, [:])
         var unity = game
         unity.report.engine = .unityIl2cpp
@@ -155,7 +164,9 @@ func gamesTests() {
         var old = game
         old.report.architecture = .x86
         old.report.engine = .clickteam
+        old.report.delphi = true
         equal(LaunchPlan(old).environment["MADEIRA_LAUNCH_32BIT"], "1")
+        equal(LaunchPlan(old).environment["FEX_X87REDUCEDPRECISION"], "0")
         equal(LaunchPlan(old).settingsFile, """
         # Written by Containizer before every start.
         env.DXMT_WAIT_ON_ADDRESS = 0

@@ -38,7 +38,8 @@ enum GameAnalyzer {
 
         return GameReport(
             architecture: architecture(pe), engine: engine(exe, pe, Set(local.keys)),
-            graphicsApi: primary(imported: imported, possible: possible), findings: findings
+            graphicsApi: primary(imported: imported, possible: possible), findings: findings,
+            delphi: try pe.machine == PeFile.i386 && isDelphi(exe)
         )
     }
 
@@ -101,6 +102,12 @@ enum GameAnalyzer {
         contents(of: dir).map { $0.lastPathComponent.lowercased() }.contains {
             $0.hasPrefix("easyanticheat") || $0 == "start_protected_game.exe" || $0 == "battleye" || $0.hasPrefix("beclient")
         }
+    }
+
+    /// Every program made with Delphi has this code near its start: it copies memory.
+    private static func isDelphi(_ exe: URL) throws -> Bool {
+        let code = Data([0xdf, 0x28, 0xdf, 0x68, 0x08, 0xdf, 0x68, 0x10, 0xdf, 0x68, 0x18])
+        return try Data(contentsOf: exe, options: .mappedIfSafe).prefix(24 << 20).range(of: code) != nil
     }
 
     /// Graphics DLLs that the program names in its text, in ASCII or UTF-16.

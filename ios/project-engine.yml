@@ -7,6 +7,7 @@ targets:
       - Engine/Gamepads.swift
       - Engine/NoFex.c
       - Engine/Shims.swift
+      - Engine/UntriedRepairs.swift
       - Engine/WineEngine.swift
       # The part of the engine that lives in an app. The rest of this folder is the app of its authors.
       - path: Engine/source/app/Madeira

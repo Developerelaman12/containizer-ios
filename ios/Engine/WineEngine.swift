@@ -18,6 +18,9 @@ final class WineEngine: Engine {
     private(set) var used = false
     private var running = false
     private var sound: NSObjectProtocol?
+    /// The helper is busy with a request, and who waits for it.
+    private var asked = false
+    private var answer: ((Result<Void, Error>) -> Void)?
 
     var view: UIView { picture }
     var aspect: Double { Picture.aspect }
@@ -38,6 +41,7 @@ final class WineEngine: Engine {
         freopen(file.path, "a", stderr)
 
         PairingStore.takeIn(from: places.documents)
+        UntriedRepairs.switchOff()
         setenv("MTL_HUD_INSIGHTS_ENABLED", "0", 1)
         // iOS closes an app that draws while it is not on the screen: the game waits then.
         madeira_metal_gate_skip_system(1)
@@ -86,23 +90,26 @@ final class WineEngine: Engine {
         guard let key = PairingStore.read(), let script = StikJITHelper.scriptData else { throw Trouble("The helper is missing its files") }
         let port = await RemotePairingPort.resolve()
         StikJITHelper.jitFromBuiltIn = true
+        var waiting: Timer?
+        defer { waiting?.invalidate() }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            var waiting: Timer?
-            var done = false
-            func finish(_ result: Result<Void, Error>) {
-                guard !done else { return }
-                done = true
-                waiting?.invalidate()
+            answer = { [weak self] result in
+                self?.answer = nil
                 continuation.resume(with: result)
             }
+            waiting = StikJITHelper.waitForDebugger { [weak self] in self?.answer?($0) }
+            // The first time the helper gets its files from the internet, and a player may try again before it is done.
+            // It would take a second request later and stop the game.
+            guard !asked else { return }
+            asked = true
             MadeiraBuiltInJIT.send(
                 .enable(targetPID: getpid(), pairingData: key, scriptBase64: script.base64EncodedString(), rsdPort: port),
-                started: { if !done { waiting = StikJITHelper.waitForDebugger { finish($0) } } },
                 // A good answer comes only after the helper has left, when the game runs already.
-                completion: { answer in
-                    switch answer {
-                    case .success(let answer): if !answer.success { finish(.failure(Trouble(answer.message))) }
-                    case .failure(let error): finish(.failure(error))
+                completion: { [weak self] result in
+                    self?.asked = false
+                    switch result {
+                    case .success(let reply): if !reply.success { self?.answer?(.failure(Trouble(reply.message))) }
+                    case .failure(let error): self?.answer?(.failure(error))
                     }
                 })
         }
@@ -153,8 +160,9 @@ final class WineEngine: Engine {
         wine_exit_status_reset()
         guard wineserver_start(folder) == 0 else { throw failed }
         let started = Date()
-        while wineserver_is_ready() == 0, Date().timeIntervalSince(started) < 2 { usleep(10_000) }
-        guard wine_process_start(folder) == 0 else { throw failed }
+        while wineserver_is_ready() == 0, wineserver_is_running() != 0, Date().timeIntervalSince(started) < 2 { usleep(10_000) }
+        // Without its server Wine would wait forever.
+        guard wineserver_is_running() != 0, wine_process_start(folder) == 0 else { throw failed }
     }
 
     /// Work that blocks its thread for long.

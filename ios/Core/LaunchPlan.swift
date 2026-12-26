@@ -27,6 +27,10 @@ struct LaunchPlan: Equatable {
             "MADEIRA_SCREEN_H": String(Self.screen.height),
             "MADEIRA_SCREEN_SRC": "app",
             "MADEIRA_NO_STEAM_IDENTITY": "1",
+            // C:\Games is a link, and some programs do not trust those. Let it look like a usual folder.
+            "MADEIRA_PLAIN_DIR_LINKS": "1",
+            // Gamepads also for games that ask only the newer part of Windows for them.
+            "MADEIRA_WGI_HOST_PADS": "1",
             "DXMT_CENSUS_THROTTLE": "1",
         ]
         var settings: [String: String] = [:]
@@ -36,6 +40,8 @@ struct LaunchPlan: Equatable {
             settings["env.MADEIRA_WOW_MIN_MAP_GB"] = "1"
             settings["env.MADEIRA_WOW_MIN_FREE_GB"] = "0"
         }
+        // Such a program copies memory with floating numbers, which must not be rounded then.
+        if game.report.delphi { environment["FEX_X87REDUCEDPRECISION"] = "0" }
         if game.report.engine == .clickteam {
             // Checked on an iPhone 13 Pro with Graveyard Shift: without the first line two graphics threads wait
             // for each other at the start; without the second one the white window of the game covers its picture.
