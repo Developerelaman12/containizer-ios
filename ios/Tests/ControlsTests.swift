@@ -1,0 +1,209 @@
+import Foundation
+
+func controlsTests() {
+    var sent: [Input] = []
+    func take() -> [Input] { defer { sent = [] }; return sent }
+    func make() -> Controls {
+        sent = []
+        let controls = Controls { sent.append($0) }
+        controls.resize(866, 390)
+        return controls
+    }
+    func at(_ c: Controls, _ key: Int) -> Circle { c.circle(c.pads.first { $0.key == key }!) }
+    func press(_ c: Controls, _ s: Service) { let at = c.services[s]!; _ = c.down(99, at.x, at.y, 0) }
+    func down(_ c: Controls, _ id: Int, _ x: Double, _ y: Double, _ time: Double = 0) { _ = c.down(id, x, y, time) }
+    let w = Keys.letter("W"), d = Keys.letter("D")
+
+    test("a finger on the picture is the pointer and its button") {
+        let c = make()
+        down(c, 1, 433, 195)
+        c.move(1, 433 + 390 * 16.0 / 9 / 2, 390)
+        c.up(1, 0.9)
+        equal(take(), [.point(x: 0.5, y: 0.5), .mouse(button: 0, down: true), .point(x: 1, y: 1), .mouse(button: 0, down: false)])
+    }
+    test("the pointer stays inside the picture, whatever its shape") {
+        let c = make()
+        down(c, 1, 1, 195)
+        equal(take().first, .point(x: 0, y: 0.5))
+        c.up(1, 1)
+        c.picture = 4.0 / 3
+        _ = take()
+        down(c, 1, 433 + 390 * 4.0 / 3 / 2, 195)
+        equal(take().first, .point(x: 1, y: 0.5))
+    }
+    test("the camera turns by dragging and clicks by a tap") {
+        let c = make()
+        press(c, .touch)
+        equal(c.touch, .camera)
+        down(c, 2, 400, 150)
+        c.move(2, 420, 150)
+        c.up(2, 0.1)
+        equal(take(), [.turn(dx: 50, dy: 0)])
+        down(c, 2, 400, 150)
+        c.up(2, 0.1)
+        equal(take(), [.mouse(button: 0, down: true), .mouse(button: 0, down: false)])
+    }
+    test("slow dragging is not lost") {
+        let c = make()
+        press(c, .touch)
+        down(c, 2, 400, 150)
+        for i in 1...100 { c.move(2, 400 + Double(i) * 0.1, 150) }
+        let total = take().reduce(0) { if case .turn(let dx, _) = $1 { return $0 + dx } else { return $0 } }
+        check((24...25).contains(total), "\(total)")
+    }
+    test("the stick holds the keys of its direction") {
+        let c = make()
+        press(c, .touch)
+        let s = at(c, Keys.stickWasd)
+        down(c, 1, s.x, s.y)
+        equal(take(), [])
+        c.move(1, s.x, s.y - 60)
+        equal(take(), [.key(w, down: true)])
+        c.move(1, s.x + 50, s.y - 50)
+        equal(take(), [.key(d, down: true)])
+        c.move(1, s.x + 300, s.y)
+        equal(take(), [.key(w, down: false)])
+        equal(c.push(c.pads[0]).x, 1)
+        c.up(1, 0)
+        equal(take(), [.key(d, down: false)])
+        for (angle, keys) in [(0, "D"), (45, "DS"), (90, "S"), (135, "SA"), (180, "A"), (225, "AW"), (270, "W"), (315, "WD")] {
+            let a = Double(angle) * .pi / 180
+            down(c, 1, s.x + 60 * cos(a), s.y + 60 * sin(a))
+            equal(Set(take()), Set(keys.map { .key(Keys.letter($0), down: true) }))
+            c.up(1, 0)
+            _ = take()
+        }
+    }
+    test("walking, turning and jumping go together") {
+        let c = make()
+        press(c, .touch)
+        let s = at(c, Keys.stickWasd), space = at(c, Keys.space)
+        down(c, 1, s.x, s.y - 60)
+        down(c, 2, 450, 150)
+        down(c, 3, space.x, space.y)
+        c.move(2, 440, 150)
+        equal(take(), [.key(w, down: true), .key(Keys.space, down: true), .turn(dx: -25, dy: 0)])
+        c.release()
+        equal(Set(take()), [.key(w, down: false), .key(Keys.space, down: false)])
+    }
+    test("two fingers on one button are one press") {
+        let c = make()
+        press(c, .touch)
+        let e = Keys.letter("E"), b = at(c, e)
+        down(c, 1, b.x, b.y)
+        down(c, 2, b.x + 5, b.y)
+        c.up(1, 0)
+        equal(take(), [.key(e, down: true)])
+        c.up(2, 0)
+        equal(take(), [.key(e, down: false)])
+    }
+    test("hidden controls leave the whole picture to the pointer") {
+        let c = make()
+        press(c, .hide)
+        let s = at(c, Keys.stickWasd)
+        down(c, 2, s.x, s.y)
+        if case .point = take().first {} else { check(false, "no pointer") }
+        equal(c.visible, [])
+    }
+    test("nothing overlaps or leaves the screen") {
+        // An iPhone SE, 13 mini, 13 Pro, 17 Pro Max and an iPad.
+        for (w, h) in [(667.0, 375.0), (812, 375), (844, 390), (956, 440), (1180, 820)] {
+            let c = make()
+            c.resize(w, h, left: 47, right: 47)
+            let all = Array(c.services.values) + c.pads.map(c.circle)
+            for (i, a) in all.enumerated() {
+                check(a.x - a.radius >= 47 && a.x + a.radius <= w - 47 && a.y - a.radius >= 0 && a.y + a.radius <= h, "\(w) x \(h): \(a)")
+                for b in all[(i + 1)...] { check(a.distance(b.x, b.y) >= a.radius + b.radius, "\(w) x \(h): \(a) and \(b)") }
+            }
+        }
+    }
+    test("controls of the camera are not there while the finger is a pointer") {
+        let c = make()
+        equal(Set(c.visible.map(\.key)), [Keys.space, Keys.rightButton, Keys.escape])
+    }
+    test("a key held by the stick and a button is let go by the last of them") {
+        let c = make()
+        c.arrange([Pad(Keys.stickArrows, 92, -92, 72), Pad(Keys.arrowUp, -64, -84, 40)])
+        let s = at(c, Keys.stickArrows), b = at(c, Keys.arrowUp)
+        down(c, 1, s.x, s.y - 60)
+        down(c, 2, b.x, b.y)
+        c.up(2, 0)
+        equal(take(), [.key(Keys.arrowUp, down: true)])
+        c.up(1, 0)
+        equal(take(), [.key(Keys.arrowUp, down: false)])
+    }
+    test("the wheel turns once for a press") {
+        let c = make()
+        c.arrange([Pad(Keys.wheelDown, 100, 200, 30)])
+        down(c, 1, 100, 200)
+        c.up(1, 0.1)
+        equal(take(), [.wheel(up: false)])
+    }
+    test("a moved control stays on the screen, free of the corner, and near its side on another screen") {
+        let c = make()
+        for x in stride(from: -50.0, through: 900, by: 25) {
+            for y in stride(from: -50.0, through: 450, by: 25) {
+                let at = c.circle(c.moved(Pad(Keys.space, 0, 0, 32), x, y))
+                check((32...834).contains(at.x) && (32...358).contains(at.y), "\(x) \(y): \(at)")
+                check(c.services.values.allSatisfy { $0.distance(at.x, at.y) >= $0.radius + at.radius - 0.01 }, "\(x) \(y): \(at)")
+                check(abs(at.x - max(32, min(x, 834))) < 0.01, "\(x) \(y): \(at)")
+            }
+        }
+        let pad = c.moved(Pad(Keys.space, 0, 0, 32), 800, 300)
+        c.resize(1000, 600)
+        equal(c.circle(pad), Circle(x: 934, y: 510, radius: 32))
+    }
+    test("the editor selects, moves, changes, adds and removes") {
+        let c = make()
+        let editor = PadEditor(c) {}
+        let space = at(c, Keys.space)
+        editor.down(1, space.x + 5, space.y)
+        editor.move(1, space.x + 8, space.y)
+        equal(at(c, Keys.space), space)
+        editor.move(1, space.x - 95, space.y - 50)
+        check(editor.moving, "does not move")
+        editor.up(1)
+        equal(at(c, Keys.space), Circle(x: space.x - 100, y: space.y - 50, radius: space.radius))
+        editor.setKey(Keys.letter("F"))
+        editor.resize(8)
+        editor.showOnly(.pointer)
+        equal(editor.pad?.key, Keys.letter("F"))
+        equal(editor.pad?.radius, 40)
+        equal(editor.pad?.only, .pointer)
+        editor.add(Keys.wheelUp)
+        equal(editor.pad?.key, Keys.wheelUp)
+        editor.add(Keys.wheelUp)
+        let two = c.pads.suffix(2).map(c.circle)
+        check(two[0].distance(two[1].x, two[1].y) >= 64, "new buttons overlap: \(two)")
+        editor.remove()
+        editor.remove()
+        equal(editor.pad, nil)
+        equal(c.pads.count, Pad.standard.count + 1)
+        equal(take(), [])
+    }
+    test("a text is typed like on a keyboard") {
+        let shift = [false, true, false, true, false, true]
+        equal(Stroke.typing("aZ1!\\?").map(\.key), [0x41, 0x5A, 0x31, 0x31, 0xDC, 0xBF])
+        equal(Stroke.typing("aZ1!\\?").map(\.shift), shift)
+        // Letters that an American keyboard has not are given as they are.
+        equal(Stroke.typing("Яé🙂"), [0x42F, 0xE9, 0x1F642].map { Stroke(letter: $0, key: 0, shift: false) })
+        equal(Stroke.typing("a \r\n").map(\.key), [0x41, Keys.space, 0x0D])
+    }
+    test("a reset can be taken back until the next change") {
+        let c = make()
+        let editor = PadEditor(c) {}
+        editor.add(Keys.letter("Q"))
+        let own = c.pads
+        editor.reset(Pad.standard)
+        equal(c.pads, Pad.standard)
+        editor.undoReset()
+        equal(c.pads, own)
+        editor.reset(Pad.standard)
+        editor.add(Keys.letter("R"))
+        check(!editor.canReturn, "can still return")
+    }
+}
+
+extension Input: Hashable {
+    func hash(into hasher: inout Hasher) { hasher.combine("\(self)") }
+}
