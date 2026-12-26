@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// The screen of Windows, which the player sees as large as it fits. A game that is only a window on it is seen as large
 /// as its shape allows.
