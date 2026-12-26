@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the iOS libraries of the engine from source, after fetch.sh. Needs a Mac with Xcode 27 and Homebrew.
+# Builds the iOS libraries of the engine from source, after fetch.sh. Needs a Mac with Xcode 26 or 27, and Homebrew.
 #   build.sh wine       Wine: its core, its server, its windows, and what they need
 #   build.sh llvm       the compiler that is a part of DXMT, takes the longest
 #   build.sh graphics   DXMT, which draws Direct3D with Metal, after llvm

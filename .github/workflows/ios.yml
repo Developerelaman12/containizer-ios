@@ -46,27 +46,31 @@ jobs:
           path: ios/build/pictures
 
   cached:
-    # Macs with Xcode 27 are few and often busy, so they are asked only for the parts of the engine that nobody has yet.
+    # A Mac is asked only for the parts of the engine that nobody has yet.
     if: inputs.iphone
     runs-on: ubuntu-latest
     outputs:
-      key: ${{ steps.key.outputs.key }}
+      wine: ${{ steps.key.outputs.wine }}
+      graphics: ${{ steps.key.outputs.graphics }}
       missing: ${{ steps.missing.outputs.parts }}
     steps:
       - uses: actions/checkout@v7
-      # The engine is built only once, until these files change.
+      # A part is built only once, until the scripts change or a patch changes files of this part.
       - id: key
-        run: echo "key=${{ hashFiles('ios/Engine/fetch.sh', 'ios/Engine/build.sh', 'ios/Engine/*.patch') }}" >> "$GITHUB_OUTPUT"
+        run: |
+          key() { cat Engine/{fetch,build}.sh $(grep -lE "^\+\+\+ b/($1|tools)/" Engine/*.patch) | sha256sum | cut -d" " -f1; }
+          echo "wine=$(key 'wine|build')" | tee -a "$GITHUB_OUTPUT"
+          echo "graphics=$(key dxmt)" | tee -a "$GITHUB_OUTPUT"
       - id: wine
         uses: actions/cache/restore@v6
         with:
-          key: engine-wine-${{ steps.key.outputs.key }}
+          key: engine-wine-${{ steps.key.outputs.wine }}
           path: ios/Engine/out
           lookup-only: true
       - id: graphics
         uses: actions/cache/restore@v6
         with:
-          key: engine-graphics-${{ steps.key.outputs.key }}
+          key: engine-graphics-${{ steps.key.outputs.graphics }}
           path: ios/Engine/out
           lookup-only: true
       - id: missing
@@ -78,7 +82,7 @@ jobs:
   engine:
     needs: cached
     if: needs.cached.outputs.missing != '[]'
-    runs-on: xcode-27
+    runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:
@@ -109,7 +113,7 @@ jobs:
       - run: Engine/build.sh ${{ matrix.part }}
       - uses: actions/cache/save@v6
         with:
-          key: engine-${{ matrix.part }}-${{ needs.cached.outputs.key }}
+          key: engine-${{ matrix.part }}-${{ needs.cached.outputs[matrix.part] }}
           path: ios/Engine/out
 
   iphone:
@@ -122,12 +126,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/cache/restore@v6
         with:
-          key: engine-wine-${{ needs.cached.outputs.key }}
+          key: engine-wine-${{ needs.cached.outputs.wine }}
           path: ios/Engine/out
           fail-on-cache-miss: true
       - uses: actions/cache/restore@v6
         with:
-          key: engine-graphics-${{ needs.cached.outputs.key }}
+          key: engine-graphics-${{ needs.cached.outputs.graphics }}
           path: ios/Engine/out
           fail-on-cache-miss: true
       - run: Engine/fetch.sh

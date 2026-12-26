@@ -20,7 +20,7 @@ Engine/fetch.sh && Engine/build.sh   # движок: один раз и надо
 ./build-ipa.sh                       # build/Containizer.ipa для iPhone
 ```
 
-Для всего, кроме первого, нужны Mac с Xcode и `brew install xcodegen`, а для движка – именно Xcode 27. Без своего Mac то же самое делает GitHub: Actions → iOS → Run workflow.
+Для всего, кроме первого, нужны Mac с Xcode 26 или 27 и `brew install xcodegen`. Без своего Mac то же самое делает GitHub: Actions → iOS → Run workflow.
 
 - `Core`: правила без экрана – разбор игр, библиотека, управление, причины вылетов. От iOS не зависят.
 - `App`: экраны.

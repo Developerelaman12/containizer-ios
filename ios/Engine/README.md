@@ -4,7 +4,7 @@
 
 ```bash
 ./fetch.sh   # 640 МБ загрузок: исходники в source, готовые файлы Windows в runtime
-./build.sh   # библиотеки для iOS в out; Mac с Xcode 27
+./build.sh   # библиотеки для iOS в out; Mac с Xcode 26 или 27
 ```
 
 В git этого нет, загрузки проверяются по контрольным суммам. Наши здесь:
