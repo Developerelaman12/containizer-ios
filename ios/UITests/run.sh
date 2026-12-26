@@ -30,7 +30,7 @@ do_boot() {
 do_walk() {
     rm -rf build/pictures
     mkdir build/pictures
-    TEST_RUNNER_PICTURES=$PWD/build/pictures xcode test-without-building
+    TEST_RUNNER_PICTURES=$PWD/build/pictures xcode test-without-building -collect-test-diagnostics never
 }
 
 do_film() {

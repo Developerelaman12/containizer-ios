@@ -65,5 +65,7 @@ targets:
       INFOPLIST_FILE: Config/JITHelper.plist
       TARGETED_DEVICE_FAMILY: "1"
       APPLICATION_EXTENSION_API_ONLY: YES
+      # Whoever signs the app again would miss a second library in here, and iOS would not start the helper.
+      ENABLE_DEBUG_DYLIB: NO
       FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/Engine/source/app/Frameworks/StikJIT.xcframework/ios-arm64
       OTHER_LDFLAGS: -framework StikJIT
