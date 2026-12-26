@@ -27,6 +27,9 @@ build_wine() {
 build_llvm() { run tools/build/build-llvm-ios; }
 
 build_graphics() {
+    brew install gnu-sed
+    # The engine asks sed which of its patches are in DXMT already. The sed of macOS does not find any.
+    local PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
     xcodebuild -downloadComponent MetalToolchain
     run tools/build/{build-shader-headers,build-dxmt-ios}
     cp $libraries/libdxmt_combined.a out/
