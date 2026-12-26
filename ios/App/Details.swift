@@ -9,6 +9,7 @@ struct Details: View {
     @State private var picture: PhotosPickerItem?
     @State private var programs: [URL] = []
     @State private var removing = false
+    @Environment(\.night) private var night
 
     var body: some View {
         let issues = model.phone.map { forecast(game.report, on: $0) }
@@ -34,10 +35,10 @@ struct Details: View {
                 Fact("Графика", game.report.graphicsApi?.title ?? "Станет известна при запуске", last: true)
             }
             .padding(.horizontal, 22).padding(.vertical, 8)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 24))
+            .background(night ? Color.white.opacity(0.12) : .white, in: RoundedRectangle(cornerRadius: 24))
             .frame(maxWidth: .infinity)
         }
-        .foregroundStyle(Color.ink).padding(.top, 12)
+        .foregroundStyle(.line).padding(.top, 12)
         .task(id: game.exe) { programs = await model.programs(of: game) }
         .onChange(of: picture) {
             guard let picture else { return }

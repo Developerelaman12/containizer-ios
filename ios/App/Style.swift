@@ -14,6 +14,23 @@ extension Color {
     static let panel = Color.ink.opacity(0.95)
 }
 
+private struct NightKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Stars are behind the screen.
+    var night: Bool {
+        get { self[NightKey.self] }
+        set { self[NightKey.self] = newValue }
+    }
+}
+
+/// The color of text and lines on the background: dark on the bright colors of the day, white at night.
+struct Line: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color { environment.night ? .white : .ink }
+}
+
+extension ShapeStyle where Self == Line { static var line: Line { Line() } }
+
 /// Every game gets one of these as its screen color, and the pale one behind its cover.
 struct Paint {
     let field, pale: Color
@@ -74,15 +91,18 @@ extension Capsule {
 /// A pill. Filled ones carry the main action of the screen.
 struct Pill: ButtonStyle {
     var filled = true
-    var tint = Color.ink
+    /// Nil for the color of text on the background.
+    var tint: Color?
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.night) private var night
 
     func makeBody(configuration: Configuration) -> some View {
+        let tint = tint ?? (night ? .white : .ink)
         let line = enabled ? tint : tint.opacity(0.55)
         let solid = filled && enabled
         configuration.label
             .font(filled ? .heading : .strong).lineLimit(1).fixedSize()
-            .foregroundStyle(solid ? Color.white : line)
+            .foregroundStyle(!solid ? line : night ? Color.ink : .white)
             .padding(.horizontal, 26).frame(minHeight: 50)
             .background(solid ? tint : Color.clear, in: Capsule.round)
             .overlay(Capsule.round.strokeBorder(line, lineWidth: 2.5))

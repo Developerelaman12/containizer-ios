@@ -32,6 +32,7 @@ func put(_ data: Data = Data(), _ path: String, in folder: URL) -> URL {
 controlsTests()
 gamesTests()
 messagesTests()
+nightTests()
 try? FileManager.default.removeItem(at: temporary)
 if CommandLine.arguments.count > 1 {
     // Real games, if there are any at hand.

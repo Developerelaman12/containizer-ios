@@ -5,13 +5,21 @@ import UniformTypeIdentifiers
 /// Pictures of games: icons come from the games themselves, previews are chosen by the player.
 struct Art {
     private static let maxSide = 1920
+    private static let icons = NSCache<NSString, UIImage>()
     let places: Places
 
     /// The game's own icon, or nil if it has none.
     func icon(_ game: Game) async -> UIImage? {
         let file = places.file(of: game)
-        return await Task.detached { (try? PeFile.icon(file)).flatMap { UIImage(data: $0) } }.value
+        return await Task.detached {
+            let icon = (try? PeFile.icon(file)).flatMap { UIImage(data: $0) }
+            if let icon { Self.icons.setObject(icon, forKey: game.exe as NSString) }
+            return icon
+        }.value
     }
+
+    /// The same icon without waiting, if it was read before.
+    func knownIcon(_ game: Game) -> UIImage? { Self.icons.object(forKey: game.exe as NSString) }
 
     func preview(_ game: Game) async -> UIImage? {
         let file = file(game)

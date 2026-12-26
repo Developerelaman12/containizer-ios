@@ -7,11 +7,19 @@ struct MainScreen: View {
     @State private var choosing = false
 
     var body: some View {
-        let game = model.game
+        let game = model.game, phone = model.screen == .phone
         ZStack {
-            (model.screen == .phone ? Color.black : game?.paint.field ?? .brand)
-                .ignoresSafeArea()
-                .animation(.easeInOut(duration: 0.3), value: game?.id)
+            if model.session?.phase == .playing {
+                // A game needs all the memory there is.
+                Color.black.ignoresSafeArea()
+            } else if model.night {
+                Sky(color: phone ? .brand : game?.paint.field ?? .brand, still: model.session != nil).transition(.opacity)
+            } else {
+                (phone ? Color.black : game?.paint.field ?? .brand)
+                    .ignoresSafeArea()
+                    .animation(.easeInOut(duration: 0.3), value: game?.id)
+                    .transition(.opacity)
+            }
             if model.screen == .games { backdrop(game) }
             VStack(spacing: 0) {
                 TopBar(model: model, onAdd: { choosing = true })
@@ -23,6 +31,8 @@ struct MainScreen: View {
                 FailureView(failure: .closedBySystem, details: "", retry: { model.play(game) }, close: model.forgetAccident)
             }
         }
+        .environment(\.night, model.night)
+        .animation(.easeInOut(duration: 2), value: model.night)
         .overlay(alignment: .bottom) { toast }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
             if case .success(let folder) = result { model.add(folder) }
@@ -44,7 +54,7 @@ struct MainScreen: View {
                 Text("Выберите папку с Windows-игрой. Приложение само найдёт нужный файл и проверит, что может помешать запуску. Если игра в архиве, сначала коснитесь его в «Файлах»: он распакуется.").font(.text)
                 Button("Добавить игру") { choosing = true }.buttonStyle(Pill())
             }
-            .foregroundStyle(Color.ink).containerRelativeFrame(.horizontal) { width, _ in width * 0.5 }
+            .foregroundStyle(.line).containerRelativeFrame(.horizontal) { width, _ in width * 0.5 }
         }
     }
 
@@ -52,7 +62,7 @@ struct MainScreen: View {
         if let game {
             Backdrop(game: game, art: model.art, version: model.previews).id(game.id).transition(.opacity)
         } else {
-            Mark(color: .ink).frame(width: 340, height: 270).padding(.trailing, 60)
+            Mark(color: model.night ? .brand : .ink).frame(width: 340, height: 270).padding(.trailing, 60)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         }
     }
@@ -77,13 +87,15 @@ private struct TopBar: View {
     let model: AppModel
     let onAdd: () -> Void
 
+    private var phone: Bool { model.screen == .phone }
+    private var dark: Bool { phone || model.night }
+
     var body: some View {
-        let dark = model.screen == .phone
         HStack(spacing: 0) {
             Mark(color: dark ? .brand : .ink).frame(width: 44, height: 34).padding(.trailing, 12)
-            tab("Игры", selected: !dark) { model.screen = .games }
+            tab("Игры", selected: !phone) { model.screen = .games }
             tab("Добавить", selected: false, action: onAdd).disabled(model.adding || model.loading)
-            tab("Телефон", selected: dark) { model.screen = .phone }
+            tab("Телефон", selected: phone) { model.screen = .phone }
             Spacer()
             Clock()
         }
@@ -91,8 +103,7 @@ private struct TopBar: View {
     }
 
     private func tab(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        let dark = model.screen == .phone
-        return Button(action: action) {
+        Button(action: action) {
             Text(title).font(.strong)
                 .foregroundStyle(selected ? (dark ? Color.ink : .white) : (dark ? .white : Color.ink))
                 .padding(.horizontal, 16).frame(minHeight: 44)
@@ -127,30 +138,36 @@ private struct Backdrop: View {
     let art: Art
     let version: Int
     @State private var pictures: Pictures?
+    @State private var near = false
+    @Environment(\.night) private var night
 
     var body: some View {
-        let field = game.paint.field
         GeometryReader { geometry in
-            Group {
+            ZStack {
                 if let preview = pictures?.preview {
                     Image(uiImage: preview).resizable().scaledToFill()
                         .frame(width: geometry.size.width * 0.72, height: geometry.size.height).clipped()
-                        // The color of the game covers the places where text is.
-                        .overlay(LinearGradient(stops: [.init(color: field, location: 0), .init(color: field.opacity(0), location: 0.35)], startPoint: .leading, endPoint: .trailing))
-                        .overlay(LinearGradient(stops: [.init(color: field, location: 0), .init(color: field.opacity(0), location: 0.3)], startPoint: .top, endPoint: .bottom))
+                        // Only the background is left where text is.
+                        .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.35)], startPoint: .leading, endPoint: .trailing) }
+                        .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top, endPoint: .bottom) }
                 } else if let icon = pictures?.icon {
                     Image(uiImage: icon).resizable().interpolation(.high).scaledToFill()
                         .frame(width: 200, height: 200).clipShape(RoundedRectangle(cornerRadius: 36))
                         .padding(.trailing, 72).padding(.top, 56)
                 } else if pictures != nil {
-                    Text(game.letter).font(.face(.display, 260)).foregroundStyle(Color.ink)
+                    Text(game.letter).font(.face(.display, 260)).foregroundStyle(night ? game.paint.field : .ink)
                         .padding(.trailing, 72).padding(.top, 40).accessibilityHidden(true)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .trailing)
+            .scaleEffect(near || pictures?.preview != nil ? 1 : 0.8, anchor: .trailing)
+            .opacity(near ? 1 : 0)
         }
         .ignoresSafeArea()
-        .task(id: version) { pictures = Pictures(preview: await art.preview(game), icon: await art.icon(game)) }
+        .task(id: version) {
+            pictures = Pictures(preview: await art.preview(game), icon: await art.icon(game))
+            withAnimation(.spring(duration: 0.6, bounce: 0.2)) { near = true }
+        }
     }
 }
 
@@ -164,14 +181,14 @@ private struct Shelf: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .bottom, spacing: 12) {
                         ForEach(model.games) { item in
-                            Cover(game: item, art: model.art, selected: item.id == game.id) {
-                                if item.id == game.id { model.screen = .details } else { withAnimation(.snappy) { model.select(item) } }
+                            Cover(game: item, art: model.art, selected: item.id == game.id, move: { model.cover = $0 }) {
+                                if item.id == game.id { model.screen = .details } else { withAnimation(Cover.growing) { model.choose(item) } }
                             }
                         }
                     }
                 }
                 .frame(height: 124)
-                .onChange(of: game.id) { withAnimation { scroll.scrollTo(game.id) } }
+                .onChange(of: game.id) { withAnimation(Cover.growing) { scroll.scrollTo(game.id) } }
             }
             .padding(.top, 8)
             VStack(alignment: .leading, spacing: 4) {
@@ -183,38 +200,61 @@ private struct Shelf: View {
                 }
                 .padding(.top, 8)
             }
-            .foregroundStyle(Color.ink)
+            .foregroundStyle(.line)
             .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in width * 0.58 }
             .frame(maxHeight: .infinity)
         }
     }
 }
 
+/// A game on the shelf. The chosen one grows.
 private struct Cover: View {
+    static let growing = Animation.spring(duration: 0.55, bounce: 0.25)
+    private static let large: CGFloat = 120, small: CGFloat = 86
+
     let game: Game
     let art: Art
     let selected: Bool
+    /// Told where the chosen cover is.
+    let move: (CGRect) -> Void
     let action: () -> Void
-    @State private var icon: UIImage?
-    @State private var looked = false
 
     var body: some View {
-        let size: CGFloat = selected ? 120 : 86
-        let shape = RoundedRectangle(cornerRadius: 20)
+        let size = selected ? Self.large : Self.small
         Button(action: action) {
-            ZStack {
-                game.paint.pale
-                if let icon {
-                    Image(uiImage: icon).resizable().interpolation(.high).scaledToFill()
-                } else if looked {
-                    Text(game.letter).font(.face(.display, selected ? 56 : 40)).foregroundStyle(Color.ink)
-                }
-            }
-            .frame(width: size, height: size).clipShape(shape)
-            .overlay(shape.strokeBorder(selected ? Color.ink : .clear, lineWidth: 4))
+            // Always the same picture, only smaller or larger: so it grows evenly.
+            Tile(game: game, art: art, size: Self.large)
+                .overlay(Tile.shape(Self.large).strokeBorder(.line, lineWidth: 4).opacity(selected ? 1 : 0))
+                .scaleEffect(size / Self.large, anchor: .bottomLeading)
+                .frame(width: size, height: size, alignment: .bottomLeading)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(game.title).accessibilityAddTraits(selected ? .isSelected : [])
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if selected { move($0) } }
+    }
+}
+
+/// The icon of a game, or else its first letter.
+struct Tile: View {
+    let game: Game
+    let art: Art
+    let size: CGFloat
+    @State private var icon: UIImage?
+    @State private var looked = false
+
+    static func shape(_ size: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: size / 5) }
+
+    var body: some View {
+        ZStack {
+            game.paint.pale
+            if let icon = icon ?? art.knownIcon(game) {
+                Image(uiImage: icon).resizable().interpolation(.high).scaledToFill()
+            } else if looked {
+                Text(game.letter).font(.face(.display, size * 0.46)).foregroundStyle(Color.ink)
+            }
+        }
+        .frame(width: size, height: size).clipShape(Self.shape(size))
         .task(id: game.exe) {
             icon = await art.icon(game)
             looked = true
@@ -223,13 +263,15 @@ private struct Cover: View {
 }
 
 private struct Busy: View {
+    @Environment(\.night) private var night
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Копирую игру…").font(.title)
             Text("Большая игра копируется несколько минут. Не закрывайте приложение.").font(.text)
-            ProgressView().progressViewStyle(.linear).tint(.ink).frame(width: 340)
+            ProgressView().progressViewStyle(.linear).tint(night ? Color.white : .ink).frame(width: 340)
         }
-        .foregroundStyle(Color.ink)
+        .foregroundStyle(.line)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }

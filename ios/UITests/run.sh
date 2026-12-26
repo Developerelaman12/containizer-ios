@@ -4,7 +4,7 @@
 #   run.sh build   the app and the walk
 #   run.sh boot    the simulator, with the app and a few games in it
 #   run.sh walk
-#   run.sh film    the opening
+#   run.sh film    the opening and the stars after it
 # All of them without a word. PHONE is the name of another simulator.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,7 +37,7 @@ do_film() {
     xcrun simctl io "$id" recordVideo --codec h264 --force build/pictures/opening.mov &
     local camera=$!
     sleep 5
-    xcrun simctl launch --terminate-running-process "$id" app.containizer
+    SIMCTL_CHILD_NIGHT=1 xcrun simctl launch --terminate-running-process "$id" app.containizer
     sleep 25
     kill -INT $camera
     wait $camera
