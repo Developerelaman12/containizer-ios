@@ -178,6 +178,14 @@ func gamesTests() {
         """)
         equal([0, 30, 40, 60].map(LaunchPlan.pace), [0, 3, 4, 1])
     }
+    // The Glitched Attraction was ended after 12 minutes: it looks for Discord in every frame and stumbles each time.
+    test("a game that lives with a mistake is not ended") {
+        for architecture in [Architecture.x64, .x86] {
+            var stumbling = game
+            stumbling.report.architecture = architecture
+            equal(LaunchPlan(stumbling).environment["MADEIRA_FAULT_GUARD_RATE"], "1")
+        }
+    }
     test("a heavy game gets by with less memory") {
         let gb = 1 << 30
         func plan(_ size: Int, free: Int = 50 << 30, packed: Bool = false, _ architecture: Architecture = .x64) -> LaunchPlan {

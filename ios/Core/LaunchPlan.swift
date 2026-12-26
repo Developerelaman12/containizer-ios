@@ -49,6 +49,9 @@ struct LaunchPlan: Equatable {
             // For so long the engine hides a window as large as the screen: usually Direct3D is about to draw there.
             // A program that does without it is seen after that.
             "MADEIRA_COVER_WINDOW_MS": "2000",
+            // The engine ends a game that makes the same mistake 2000 times in a row. Some games make a harmless one in every
+            // frame, such as looking for a Discord that is not there. With this only those are ended that stand still.
+            "MADEIRA_FAULT_GUARD_RATE": "1",
         ]
         var settings: [String: String] = [:]
         if game.report.architecture == .x86 {
