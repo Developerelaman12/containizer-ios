@@ -68,6 +68,12 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 
+	<!-- The app must stay awake while the player types the code of the key in the settings -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+
 	<!-- An archive with a game can be sent here from Safari and the Files app -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
@@ -89,6 +95,8 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_remotepairing._tcp</string>
+		<!-- It says that it is a computer, when the iPhone makes the key for itself -->
+		<string>_remotepairing-pairable-host._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Чтобы запустить игру, Containizer соединяется с этим же iPhone. Другие устройства ему не нужны.</string>

@@ -5,11 +5,23 @@ struct PhoneScreen: View {
     let model: AppModel
     @State private var hasKey = PairingStore.hasKey
     @State private var choosing = false
+    @State private var making = false
     @State private var keyMessage: String?
 
     var body: some View {
+        if making {
+            KeyScreen(engine: model.engine) {
+                making = false
+                hasKey = PairingStore.hasKey
+            }
+        } else {
+            page
+        }
+    }
+
+    private var page: some View {
         let limits = model.phone.map(issues(of:))
-        HStack(alignment: .top, spacing: 28) {
+        return HStack(alignment: .top, spacing: 28) {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let limits {
@@ -18,8 +30,8 @@ struct PhoneScreen: View {
                         ForEach(limits, id: \.self) { Text("• " + $0.text).font(.text) }
                     }
                     Text("Движок игр").font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
-                    Text(hasKey ? "Встроен. Ключ для запуска есть." : "Встроен. Для запуска нужен ключ: его один раз делает компьютер, к которому подключён iPhone.").font(.text)
-                    Button(hasKey ? "Заменить ключ" : "Добавить ключ") { choosing = true }.buttonStyle(Pill(filled: false, tint: .white))
+                    Text(hasKey ? "Встроен. Ключ для запуска есть." : "Встроен. Для запуска нужен ключ. " + PairingKey.advice(phoneMakesIt: model.engine.makesKeys)).font(.text)
+                    KeyButtons(makes: model.engine.makesKeys, make: { making = true }, choose: { choosing = true })
                     if let keyMessage { Text(keyMessage).font(.strong) }
                     Text("Управление").font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
                     Text("Кнопки поверх игры. Попробуйте их на тестовой площадке и настройте под себя: так они будут выглядеть во всех играх, где вы не меняли их отдельно.").font(.text)

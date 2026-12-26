@@ -4,6 +4,7 @@
 #import "WineProcessBridge.h"
 #import "IOSDisplayShim.h"
 #import "Winios/Winios.h"
+#import "PhoneKey.h"
 
 // These have no header of their own in the engine. The types must be the same as in its Madeira-Bridging-Header.h.
 int madeira_metal_gate_install(void);

@@ -45,6 +45,13 @@ jobs:
           name: pictures
           path: ios/build/pictures
 
+  key:
+    if: inputs.iphone
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd Engine/phone-key && cargo test --locked
+
   cached:
     # A Mac is asked only for the parts of the engine that nobody has yet.
     if: inputs.iphone
@@ -135,6 +142,8 @@ jobs:
           path: ios/Engine/out
           fail-on-cache-miss: true
       - run: Engine/fetch.sh
+      # So small that it is not worth keeping.
+      - run: Engine/phone-key/build.sh
       - run: brew install xcodegen && ./build-ipa.sh
       - uses: actions/upload-artifact@v7
         with:

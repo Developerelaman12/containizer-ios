@@ -1,0 +1,22 @@
+[package]
+name = "phone_key"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+idevice = { version = "=0.1.68", default-features = false, features = ["remote_pairing", "tcp", "ring"] }
+tokio = { version = "1", features = ["rt", "net", "sync", "macros"] }
+
+[dev-dependencies]
+plist = "1"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

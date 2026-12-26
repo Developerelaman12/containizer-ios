@@ -18,6 +18,7 @@ final class WineEngine: Engine {
     private(set) var used = false
     private var running = false
     private var sound: NSObjectProtocol?
+    private var keyMaker: PhoneKeyMaker?
     /// The helper is busy with a request, and who waits for it.
     private var asked = false
     private var answer: ((Result<Void, Error>) -> Void)?
@@ -66,6 +67,19 @@ final class WineEngine: Engine {
         return await Self.apart { LoopbackProbe.check(timeout: 0.4).reachable } ? .ready : .noAnswer
     }
 
+    var makesKeys: Bool { PhoneKeyMaker.isPossible }
+
+    func makeKey(_ tell: @escaping (KeyStep) -> Void) {
+        stopMakingKey()
+        keyMaker = PhoneKeyMaker(tell)
+        keyMaker?.start()
+    }
+
+    func stopMakingKey() {
+        keyMaker?.stop()
+        keyMaker = nil
+    }
+
     func start(_ plan: LaunchPlan, limit: Int) async throws {
         if !StikJITHelper.ready {
             do {
@@ -90,7 +104,7 @@ final class WineEngine: Engine {
     }
 
     /// iOS runs translated code only in an app that is being debugged. A small helper inside the app does that:
-    /// it connects to this iPhone the way a computer would, with the key that a computer has made.
+    /// it connects to this iPhone the way a computer would, with the key of `PairingKey`.
     private func allowCode() async throws {
         guard let key = PairingStore.read(), let script = StikJITHelper.scriptData else { throw Trouble("The helper is missing its files") }
         let port = await RemotePairingPort.resolve()
