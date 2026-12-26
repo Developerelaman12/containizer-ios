@@ -33,11 +33,17 @@ controlsTests()
 gamesTests()
 messagesTests()
 nightTests()
-try? FileManager.default.removeItem(at: temporary)
+zipTests()
 if CommandLine.arguments.count > 1 {
     // Real games, if there are any at hand.
     for path in CommandLine.arguments.dropFirst() {
-        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        var folder = URL(fileURLWithPath: path, isDirectory: true)
+        if path.hasSuffix(".zip") {
+            let places = Places(documents: temporary.appendingPathComponent("Unpacked"), support: temporary)
+            let zip = try Zip(URL(fileURLWithPath: path)), start = Date()
+            folder = places.games.appendingPathComponent(try Library.add(zip, name: folder.deletingPathExtension().lastPathComponent, places).folder, isDirectory: true)
+            print("\(zip.size >> 20) MB unpacked in \(Int(Date().timeIntervalSince(start))) seconds")
+        }
         let game = try Library.describe(folder)
         print("\(path): \(game.map { "\($0.title) | \($0.exe) | \($0.report)" } ?? "no game")")
         if let game {
@@ -46,5 +52,6 @@ if CommandLine.arguments.count > 1 {
         }
     }
 }
+try? FileManager.default.removeItem(at: temporary)
 print(failures == 0 ? "All checks passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

@@ -34,6 +34,8 @@ final class Tour: XCTestCase {
         try see("Продолжить", "menu of the yard")
         try tap("Выйти")
 
+        try tap("Добавить")
+        try see("Выбрать архив", "adding")
         try tap("Телефон")
         try see("Процессор", "phone")
         try tap("Попробовать")
@@ -70,6 +72,19 @@ final class Tour: XCTestCase {
         try see("Откройте приложение ещё раз", "open again")
     }
 
+    /// An archive comes from another app, and the game in it goes to the shelf.
+    @MainActor
+    func testArchive() throws {
+        open(["STEP": "0", "NIGHT": "0", "ARCHIVE": try XCTUnwrap(ProcessInfo.processInfo.environment["ARCHIVE"])])
+        pictures = 40
+        app.tap()
+        try see("Готово. Сам архив", "game from an archive")
+        try see("Полярная ночь", "its page")
+        try tap("Игры")
+        try picture("it is on the shelf")
+        XCTAssert(!FileManager.default.fileExists(atPath: app.launchEnvironment["ARCHIVE"]!), "the copy stayed")
+    }
+
     /// The same screens under the stars.
     @MainActor
     func testNight() throws {
@@ -83,6 +98,8 @@ final class Tour: XCTestCase {
         try see("Файл запуска", "game at night")
         try tap("Телефон")
         try see("Процессор", "phone at night")
+        try tap("Добавить")
+        try see("Выбрать архив", "adding at night")
     }
 
     @MainActor private var app: XCUIApplication!

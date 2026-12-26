@@ -10,14 +10,19 @@ extension Places {
 
 @MainActor @Observable
 final class AppModel {
-    enum Screen { case games, details, phone }
+    enum Screen { case games, details, phone, add }
+    enum Adding: Equatable {
+        case folder
+        /// How much is unpacked, in percent.
+        case archive(Int)
+    }
 
     private(set) var games: [Game] = []
     private(set) var selected: String?
     /// The list of games has not been read yet.
     private(set) var loading = true
-    /// A game is being copied.
-    private(set) var adding = false
+    /// A game is being copied or unpacked.
+    private(set) var adding: Adding?
     /// Grows when a preview is replaced, so that screens read it again.
     private(set) var previews = 0
     private(set) var phone: Phone?
@@ -29,6 +34,9 @@ final class AppModel {
     private(set) var night = Night.now
     /// Where the cover of the chosen game lies on the screen. The game comes forward from there.
     @ObservationIgnored var cover: CGRect?
+    @ObservationIgnored private var stop: (() -> Void)?
+    /// An archive that came before the list of games was read.
+    @ObservationIgnored private var early: URL?
     var screen = Screen.games
     /// Shown at the bottom for a few seconds.
     var message: String?
@@ -48,7 +56,9 @@ final class AppModel {
         await refresh()
         loading = false
         let next = NextStart.keep(places).take(), note = RunningNote.keep(places).take()
-        if let next, next.isFresh(Date()), let game = games.first(where: { $0.folder == next.folder }) {
+        if let early {
+            add(early)
+        } else if let next, next.isFresh(Date()), let game = games.first(where: { $0.folder == next.folder }) {
             select(game)
             play(game)
         } else if let note, !note.away {
@@ -58,7 +68,7 @@ final class AppModel {
 
     /// Games may also be copied from a computer or with the Files app.
     func refresh() async {
-        if session == nil && !adding { await change { $0 } }
+        if session == nil && adding == nil { await change { $0 } }
     }
 
     func select(_ game: Game) { selected = game.id }
@@ -69,35 +79,76 @@ final class AppModel {
         select(game)
     }
 
-    func add(_ folder: URL) {
-        guard !adding else { return }
-        adding = true
+    /// Another app has passed an archive on.
+    func open(_ file: URL) {
+        if loading { early = file } else { add(file) }
+    }
+
+    /// Takes a folder with a game or an archive.
+    func add(_ source: URL) {
+        guard session == nil, adding == nil else {
+            session?.message = "Сначала выйдите из игры"
+            return Self.forget(source)
+        }
+        let isFolder = source.hasDirectoryPath, places = places
+        adding = isFolder ? .folder : .archive(0)
+        let work = Task.detached {
+            try Self.bring(source, places) { percent in
+                Task { @MainActor in if self.adding != nil { self.adding = .archive(percent) } }
+            }
+        }
+        stop = work.cancel
         Task {
             do {
-                let places = places
-                let game = try await Task.detached { try Self.copy(folder, places) }.value
+                let game = try await work.value
                 await change { [game] + $0.filter { $0.id != game.id } }
                 select(game)
                 screen = .details
+                if !isFolder { message = "Готово. Сам архив больше не нужен, его можно удалить" }
+            } catch is CancellationError {
             } catch Library.AddError.noGame {
-                message = "В этой папке нет Windows-программ"
+                message = "Здесь нет Windows-игры, готовой к запуску. Установщики не подходят"
+            } catch Zip.Trouble.broken {
+                message = "Архив повреждён или скачался не до конца. Скачайте его ещё раз"
+            } catch is Zip.Trouble {
+                message = "Этот архив приложение не откроет. Распакуйте его в «Файлах» и добавьте папку"
             } catch CocoaError.fileWriteOutOfSpace {
                 message = "На iPhone не хватает места для этой игры"
             } catch {
-                message = "Не удалось скопировать игру: \(error.localizedDescription)"
+                message = "Не удалось добавить игру: \(error.localizedDescription)"
             }
-            adding = false
+            adding = nil
         }
     }
 
-    /// The folder may be in iCloud or on a USB drive: the system must prepare it first.
-    nonisolated private static func copy(_ folder: URL, _ places: Places) throws -> Game {
-        let opened = folder.startAccessingSecurityScopedResource()
-        defer { if opened { folder.stopAccessingSecurityScopedResource() } }
+    func stopAdding() { stop?() }
+
+    /// What another app has passed on is a copy, and nobody would see it here.
+    nonisolated private static func forget(_ source: URL) {
+        if source.deletingLastPathComponent().lastPathComponent == "Inbox" { try? FileManager.default.removeItem(at: source) }
+    }
+
+    /// The game may be in iCloud or on a USB drive: the system must prepare it first.
+    nonisolated private static func bring(_ source: URL, _ places: Places, progress: (Int) -> Void) throws -> Game {
+        let opened = source.startAccessingSecurityScopedResource()
+        defer {
+            if opened { source.stopAccessingSecurityScopedResource() }
+            forget(source)
+        }
         var problem: NSError?
         var result: Result<Game, Error>?
-        NSFileCoordinator().coordinate(readingItemAt: folder, options: [], error: &problem) { url in
-            result = Result { try Library.add(url, places) }
+        NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &problem) { url in
+            result = Result {
+                if source.hasDirectoryPath { return try Library.add(url, places) }
+                let zip = try Zip(url)
+                if let free = Phone.free(places), zip.size > free { throw CocoaError(.fileWriteOutOfSpace) }
+                var last = 0
+                return try Library.add(zip, name: url.deletingPathExtension().lastPathComponent, places) { ready in
+                    let percent = ready * 100 / max(zip.size, 1)
+                    if percent > last { progress(percent) }
+                    last = percent
+                }
+            }
         }
         guard let result else { throw problem ?? CocoaError(.fileReadUnknown) }
         return try result.get()

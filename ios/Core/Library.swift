@@ -82,22 +82,52 @@ enum Library {
 
     enum AddError: Error { case noGame }
 
-    /// Copies a folder with a game to "Games". The copy is made aside, so an unfinished one never looks like a game.
+    /// Copies a folder with a game to "Games".
     /// Files on the same disk are not doubled: iOS lets both copies share them.
     static func add(_ folder: URL, _ places: Places) throws -> Game {
         guard GameFinder.find(in: folder).first != nil else { throw AddError.noGame }
-        let files = FileManager.default
-        var target = folder
-        if folder.deletingLastPathComponent().standardizedFileURL.path != places.games.standardizedFileURL.path {
-            let draft = places.support.appendingPathComponent("adding", isDirectory: true)
-            try files.createDirectory(at: places.support, withIntermediateDirectories: true)
-            try files.createDirectory(at: places.games, withIntermediateDirectories: true)
-            try? files.removeItem(at: draft)
-            defer { try? files.removeItem(at: draft) }
-            try files.copyItem(at: folder, to: draft)
-            target = freeName(folder.lastPathComponent, places)
-            try files.moveItem(at: draft, to: target)
+        if folder.deletingLastPathComponent().standardizedFileURL.path == places.games.standardizedFileURL.path {
+            guard let game = try describe(folder) else { throw AddError.noGame }
+            return game
         }
+        return try bring(places) { draft in
+            try FileManager.default.copyItem(at: folder, to: draft)
+            return (draft, folder.lastPathComponent)
+        }
+    }
+
+    /// Unpacks an archive with a game to "Games". `progress` is told how many bytes are ready.
+    static func add(_ zip: Zip, name: String, _ places: Places, progress: (Int) -> Void = { _ in }) throws -> Game {
+        try bring(places) { draft in
+            try zip.unpack(to: draft, progress: progress)
+            // Often everything lies in one more folder, and its name is the better one.
+            var folder = draft, best = name
+            while case let inside = contents(of: folder), inside.count == 1, inside[0].hasDirectoryPath {
+                folder = inside[0]
+                if !dull.contains(folder.lastPathComponent.lowercased()) { best = folder.lastPathComponent }
+            }
+            return (folder, best)
+        }
+    }
+
+    /// Folders are called so for many games.
+    private static let dull: Set<String> = [
+        "windows", "win", "win32", "win64", "windows32", "windows64", "x64", "x86", "windowsnoeditor", "build", "builds", "release", "game", "bin",
+    ]
+
+    /// A game is made aside, so an unfinished one never looks like a game.
+    /// `fill` puts it into the given folder, and tells what of it to keep and under which name.
+    private static func bring(_ places: Places, _ fill: (URL) throws -> (folder: URL, name: String)) throws -> Game {
+        let files = FileManager.default
+        let draft = places.support.appendingPathComponent("adding", isDirectory: true)
+        try files.createDirectory(at: places.support, withIntermediateDirectories: true)
+        try files.createDirectory(at: places.games, withIntermediateDirectories: true)
+        try? files.removeItem(at: draft)
+        defer { try? files.removeItem(at: draft) }
+        let (folder, name) = try fill(draft)
+        guard GameFinder.find(in: folder).first != nil else { throw AddError.noGame }
+        let target = freeName(name, places)
+        try files.moveItem(at: folder, to: target)
         guard let game = try describe(target) else { throw AddError.noGame }
         return game
     }

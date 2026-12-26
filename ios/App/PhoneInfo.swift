@@ -26,9 +26,9 @@ extension Phone {
         return result == KERN_SUCCESS ? Int((info.max_address - info.min_address) >> 30) : 0
     }
 
-    /// Free space, for a game that is going to be copied.
-    static func freeGb(_ places: Places) -> Int? {
+    /// Free space in bytes, for a game that is going to be added.
+    static func free(_ places: Places) -> Int? {
         let values = try? places.documents.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return values?.volumeAvailableCapacityForImportantUsage.map { Int($0 / 1_000_000_000) }
+        return values?.volumeAvailableCapacityForImportantUsage.map(Int.init)
     }
 }
