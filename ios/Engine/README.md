@@ -44,7 +44,7 @@
 | `MADEIRA_VCRT_ARM64_KEY`, `_X64_KEY` | Unreal: сказать стартовой программе, что библиотеки Visual C++ есть |
 | `MADEIRA_LAUNCH_32BIT`, `env.MADEIRA_WOW_MIN_*` | 32-битные игры: оставить им 4 ГБ адресов |
 | `FEX_X87REDUCEDPRECISION=0` | Delphi и старый GameMaker: точные дробные числа, иначе портится текст |
-| `env.DXMT_WAIT_ON_ADDRESS = 0` | Clickteam: иначе графика виснет на старте |
+| `MADEIRA_WOW_KEEP_ALERT`, `MADEIRA_ALERT_RECHECK_MS` | 32-битные игры: иначе поток игры может заснуть навсегда, потому что сигнал для неё достался FEX |
 | `env.MADEIRA_GAME_WINDOWS = 0` | Clickteam: иначе белое окно закрывает картинку |
 
 ## Что важно знать

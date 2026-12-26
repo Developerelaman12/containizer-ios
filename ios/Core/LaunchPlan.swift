@@ -42,13 +42,17 @@ struct LaunchPlan: Equatable {
             // Windows gives a 32-bit game 4 GB of addresses; take them whenever they fit.
             settings["env.MADEIRA_WOW_MIN_MAP_GB"] = "1"
             settings["env.MADEIRA_WOW_MIN_FREE_GB"] = "0"
+            // A thread of such a game has one alarm for the game and for the translator of its code. The translator
+            // used up alarms meant for the game, which then slept forever, often right at the start. The first line
+            // gives them back. The second one is for alarms lost in any other way: who sleeps without a time limit
+            // looks so often whether there is something to do.
+            environment["MADEIRA_WOW_KEEP_ALERT"] = "1"
+            environment["MADEIRA_ALERT_RECHECK_MS"] = "200"
         }
         // Such a program copies memory with floating numbers, which must not be rounded then.
         if game.report.delphi { environment["FEX_X87REDUCEDPRECISION"] = "0" }
         if game.report.engine == .clickteam {
-            // Checked on an iPhone 13 Pro with Graveyard Shift: without the first line two graphics threads wait
-            // for each other at the start; without the second one the white window of the game covers its picture.
-            settings["env.DXMT_WAIT_ON_ADDRESS"] = "0"
+            // The game draws in a window inside of its main one, and the engine lays that one, all white, over the picture.
             settings["env.MADEIRA_GAME_WINDOWS"] = "0"
         }
         switch game.report.engine {
