@@ -54,11 +54,11 @@ jobs:
         part: [wine, graphics]
     steps:
       - uses: actions/checkout@v7
-      # Built only once, until these scripts change.
+      # Built only once, until these files change.
       - id: out
         uses: actions/cache@v6
         with:
-          key: engine-${{ matrix.part }}-${{ hashFiles('ios/Engine/fetch.sh', 'ios/Engine/build.sh') }}
+          key: engine-${{ matrix.part }}-${{ hashFiles('ios/Engine/fetch.sh', 'ios/Engine/build.sh', 'ios/Engine/*.patch') }}
           path: ios/Engine/out
       - if: steps.out.outputs.cache-hit != 'true'
         run: Engine/fetch.sh source

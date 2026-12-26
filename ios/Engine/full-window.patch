@@ -1,0 +1,55 @@
+--- a/build/win32u-unix/driver_ios.c
++++ b/build/win32u-unix/driver_ios.c
+@@ -773,9 +773,15 @@
+  * Logs [game-input] once per thread (8 at most). */
+ static __thread int winios_thread_shows_dialog;
+ 
++/* Containizer 2026-12-26: a program without Direct3D and OpenGL that covers the whole screen was never seen, because
++ * its window got no surface (winios_CreateWindowSurface), and it took a tap only when some other message woke it up.
++ * This is such a window of this thread; as soon as a swapchain presents into it, everything is as before. */
++static __thread HWND winios_thread_covers;
++static int winios_swap_win( HWND hwnd );
++
+ int winios_input_wake_thread(void)
+ {
+-    return winios_thread_shows_dialog;
++    return winios_thread_shows_dialog || (winios_thread_covers && !winios_swap_win( winios_thread_covers ));
+ }
+ 
+ /* move-loop-wake (env.MADEIRA_MOVE_LOOP_WAKE = 1; default off): a click on a game window's frame starts the size/move loop
+@@ -820,7 +826,11 @@
+     if (get_window_thread( hwnd, NULL ) != GetCurrentThreadId()) return;
+     screen = get_virtual_screen_rect( no_dpi, MDT_DEFAULT );
+     if (visible->left <= screen.left && visible->top <= screen.top &&
+-        visible->right >= screen.right && visible->bottom >= screen.bottom) return;
++        visible->right >= screen.right && visible->bottom >= screen.bottom)
++    {
++        winios_thread_covers = hwnd;
++        return;
++    }
+     winios_thread_shows_dialog = 1;
+     if (__atomic_fetch_add( &said, 1, __ATOMIC_RELAXED ) < 8)
+         dprintf( 2, "[game-input] tid=%04x hwnd=%p vis={%d,%d,%d,%d}: this thread shows a window over "
+@@ -1309,6 +1319,9 @@
+                                   const BITMAPINFO *color_info, const void *color_bits, BOOL shape_changed,
+                                   const BITMAPINFO *shape_info, const void *shape_bits )
+ {
++    /* Containizer 2026-12-26: nobody would see it, the picture of the swapchain is in its place. */
++    if (!winios_desktop_mode() && winios_swap_win( surface->hwnd )) return TRUE;
++
+     /* ml505: attribute the paint. All three children share this ONE surface,
+      * so if they paint on different threads the mach thread id separates
+      * them — and a single thread painting alternating content rules the
+@@ -1469,8 +1482,10 @@
+     /* Game mode: a window as large as the guest desktop is the game's own. It
+      * presents through Metal and Winios.m never draws it, so it keeps win32u's
+      * offscreen surface, as before game-mode windows, instead of having its whole
+-     * surface copied to the app at every flush (about 8 MB at 1080p). */
+-    if (!winios_desktop_mode())
++     * surface copied to the app at every flush (about 8 MB at 1080p).
++     * Containizer 2026-12-26: only once a swapchain presents into it. Before that Winios.m
++     * keeps the window hidden for a while and then draws it (its cover-window rule). */
++    if (!winios_desktop_mode() && winios_swap_win( hwnd ))
+     {
+         RECT screen = get_virtual_screen_rect( no_dpi, MDT_DEFAULT );
+         if (surface_rect->right - surface_rect->left >= screen.right - screen.left &&
