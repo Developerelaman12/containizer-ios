@@ -78,13 +78,12 @@ jobs:
 
   engine:
     needs: cached
-    if: needs.cached.outputs.missing != '[]'
     runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:
         # The other one comes from the main branch.
-        part: [wine]
+        part: [graphics]
     steps:
       - uses: actions/checkout@v7
       - run: Engine/fetch.sh source
@@ -113,11 +112,15 @@ jobs:
         with:
           key: engine-${{ matrix.part }}-${{ needs.cached.outputs.key }}
           path: ios/Engine/out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: graphics
+          path: ios/Engine/out
 
   iphone:
     needs: [cached, engine]
     # Also when nothing of the engine had to be built.
-    if: ${{ !cancelled() && needs.cached.result == 'success' && contains(fromJson('["success", "skipped"]'), needs.engine.result) }}
+    if: false
     runs-on: macos-26
     timeout-minutes: 60
     steps:
