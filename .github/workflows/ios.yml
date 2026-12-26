@@ -78,6 +78,7 @@ jobs:
 
   engine:
     needs: cached
+    if: false
     runs-on: macos-26
     strategy:
       fail-fast: false
@@ -120,8 +121,8 @@ jobs:
   iphone:
     needs: [cached, engine]
     # Also when nothing of the engine had to be built.
-    if: false
-    runs-on: macos-26
+    if: ${{ !cancelled() && needs.cached.result == 'success' }}
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -135,6 +136,7 @@ jobs:
           key: engine-graphics-${{ needs.cached.outputs.key }}
           path: ios/Engine/out
           fail-on-cache-miss: true
+      - run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" | tee -a "$GITHUB_ENV"
       - run: Engine/fetch.sh
       - run: brew install xcodegen && ./build-ipa.sh
       - uses: actions/upload-artifact@v7
