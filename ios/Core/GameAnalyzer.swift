@@ -37,7 +37,7 @@ enum GameAnalyzer {
         if local.keys.contains(where: { GraphicsApi.of(dll: $0) != nil || $0 == "dxgi.dll" }) { findings.append(.graphicsMod) }
 
         return GameReport(
-            architecture: architecture(pe), engine: engine(exe, pe, Set(local.keys)),
+            architecture: architecture(pe), engine: engine(exe, pe, local),
             graphicsApi: primary(imported: imported, possible: possible), findings: findings,
             delphi: try pe.machine == PeFile.i386 && isDelphi(exe)
         )
@@ -63,7 +63,8 @@ enum GameAnalyzer {
         return possible.contains(where: \.isDirect3D) || imported.count != 1 ? nil : imported.first
     }
 
-    private static func engine(_ exe: URL, _ pe: PeFile, _ names: Set<String>) -> GameEngine? {
+    private static func engine(_ exe: URL, _ pe: PeFile, _ local: [String: URL]) -> GameEngine? {
+        let names = Set(local.keys)
         let dir = exe.deletingLastPathComponent()
         let base = exe.deletingPathExtension().lastPathComponent
         func has(_ path: String) -> Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent(path).path) }
@@ -77,8 +78,10 @@ enum GameAnalyzer {
         if names.contains(where: { $0.hasPrefix("game.rgss") }) || has("www/js/rpg_core.js") || has("js/rmmz_core.js") { return .rpgMaker }
         if has("renpy") { return .renpy }
         if !names.isDisjoint(with: ["monogame.framework.dll", "fna.dll", "microsoft.xna.framework.dll"]) { return .xna }
-        // Clickteam puts the game behind the program: a mark, or the game itself.
-        if pe.tail == [0x77, 0x77, 0x77, 0x77, 0x49, 0x87, 0x47, 0x12] || ["PAME", "PAMU"].contains(String(decoding: pe.tail.prefix(4), as: UTF8.self)) {
+        // Clickteam puts the game behind the program or into a file next to it: a mark, or the game itself.
+        let data = local[base.lowercased() + ".dat"].flatMap { try? FileHandle(forReadingFrom: $0).read(upToCount: 8) }
+        for start in [pe.tail, [UInt8](data ?? Data())]
+        where start == [0x77, 0x77, 0x77, 0x77, 0x49, 0x87, 0x47, 0x12] || ["PAME", "PAMU"].contains(String(decoding: start.prefix(4), as: UTF8.self)) {
             return .clickteam
         }
         return nil
