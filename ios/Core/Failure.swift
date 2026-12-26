@@ -32,19 +32,19 @@ enum Failure: Equatable {
         }
     }
 
-    /// Reads the end of a game: its exit code (nil if it is not known), the log and how many frames it has shown.
+    /// Reads the end of a game: its exit code (nil if it is not known), the log and whether it has shown anything.
     /// Nil if the player has just left the game.
-    static func of(code: UInt32?, log: String, frames: UInt64) -> Failure? {
-        // Games often leave with any code. After a picture only clear signs count.
+    static func of(code: UInt32?, log: String, shown: Bool) -> Failure? {
+        // Games often leave with any code. If the player has seen something, only clear signs count.
         let crashed = (code ?? 0) >= 0xC000_0000 || log.contains("Unhandled ")
-        if frames > 0 && !crashed { return nil }
+        if shown && !crashed { return nil }
         let words = log.lowercased()
         func has(_ signs: String...) -> Bool { signs.contains { words.contains($0) } }
         if has("no space left on device") { return .noSpace }
-        if frames == 0, let file = missingFile(log) { return .missingFile(file) }
+        if !shown, let file = missingFile(log) { return .missingFile(file) }
         if code == 0xC000_0017 || has("out of memory", "outofmemory", "e_outofmemory") { return .memory }
         if has("failed to initialize graphics", "device_removed", "dxgi_error_device") { return .graphics }
-        if frames == 0 { return code == 0 ? .noPicture : .notStarted }
+        if !shown { return code == 0 ? .noPicture : .notStarted }
         return .crashed
     }
 

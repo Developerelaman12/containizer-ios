@@ -43,6 +43,51 @@ func controlsTests() {
         c.up(2, 0.1)
         equal(take(), [.mouse(button: 0, down: true), .mouse(button: 0, down: false)])
     }
+    test("a game that looks seldom sees every press") {
+        // Time goes only here; whatever is due comes in its order.
+        var time = 0.0
+        var due: [(at: Double, work: () -> Void)] = []
+        var told: [(Double, Input)] = []
+        func wait(until end: Double) {
+            while let next = due.indices.min(by: { due[$0].at < due[$1].at }), due[next].at <= end {
+                let item = due.remove(at: next)
+                time = item.at
+                item.work()
+            }
+            time = end
+        }
+        func check(_ list: [(Double, Input)], line: Int = #line) {
+            wait(until: time + 1)
+            equal(told.map { ($0.0 * 1000).rounded() }, list.map { $0.0 }, line: line)
+            equal(told.map(\.1), list.map(\.1), line: line)
+            (told, time) = ([], 0)
+        }
+        func pace() -> InputPace {
+            InputPace(now: { time }, after: { due.append((time + $0, $1)) }, send: { told.append((time, $0)) })
+        }
+        let here = Input.point(x: 0.5, y: 0.5), there = Input.point(x: 0.6, y: 0.5)
+        let press = Input.mouse(button: 0, down: true), lift = Input.mouse(button: 0, down: false)
+
+        var line = pace()
+        [here, press, lift].forEach(line.take)
+        check([(0, here), (60, press), (120, lift)])
+
+        // The way of a finger begins where it has touched, and the camera does not wait for a button.
+        line = pace()
+        [here, press, there, .turn(dx: 1, dy: 0)].forEach(line.take)
+        wait(until: 0.5)
+        line.take(lift)
+        check([(0, here), (0, .turn(dx: 1, dy: 0)), (60, press), (60, there), (500, lift)])
+
+        // Other buttons do not wait, and a long press ends at once.
+        line = pace()
+        [.key(w, down: true), .key(d, down: true)].forEach(line.take)
+        wait(until: 0.01)
+        line.take(.key(w, down: false))
+        wait(until: 0.3)
+        [.key(d, down: false), .key(w, down: true)].forEach(line.take)
+        check([(0, .key(w, down: true)), (0, .key(d, down: true)), (60, .key(w, down: false)), (300, .key(d, down: false)), (300, .key(w, down: true))])
+    }
     test("slow dragging is not lost") {
         let c = make()
         press(c, .touch)

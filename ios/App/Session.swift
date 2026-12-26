@@ -94,7 +94,7 @@ final class Session {
         let end = engine.end
         let log = engine.log()
         details = "Код \(end?.code.map { String($0, radix: 16) } ?? "неизвестен"), кадров: \(engine.frames)\n" + Self.end(of: log)
-        if let failure = Failure.of(code: end?.code, log: log, frames: engine.frames) { return fail(failure, details) }
+        if let failure = Failure.of(code: end?.code, log: log, shown: engine.shown) { return fail(failure, details) }
         return true
     }
 
@@ -108,7 +108,7 @@ final class Session {
             try? await Task.sleep(for: .milliseconds(phase == .playing ? 1000 : 100))
             let now = Date(), frames = engine.frames
             if phase != .playing {
-                if frames > 0 {
+                if engine.shown {
                     phase = .playing
                     note.write(RunningNote(folder: game.folder, shown: true, away: away))
                     freezeIfNeeded()

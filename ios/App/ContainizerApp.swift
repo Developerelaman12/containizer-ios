@@ -1,3 +1,4 @@
+import GameController
 import SwiftUI
 
 @main
@@ -16,6 +17,8 @@ struct ContainizerApp: App {
                 }
                 if intro { Intro { intro = false } }
             }
+            // A gamepad is for the game. Otherwise its stick would walk over the buttons of the app too.
+            .handlesGameControllerEvents(matching: .gamepad)
             .preferredColorScheme(.light)
             .statusBarHidden()
             .persistentSystemOverlays(.hidden)

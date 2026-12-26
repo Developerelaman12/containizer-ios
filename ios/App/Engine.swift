@@ -23,6 +23,8 @@ protocol Engine: AnyObject {
     var aspect: Double { get }
     /// A game was started already, and iOS does not allow another one.
     var used: Bool { get }
+    /// Something of the game is on the screen: its picture or a usual window, like a question or its settings.
+    var shown: Bool { get }
     /// Pictures shown since the start.
     var frames: UInt64 { get }
     /// Nil while the game runs.

@@ -24,6 +24,7 @@ final class WineEngine: Engine {
 
     var view: UIView { picture }
     var aspect: Double { Picture.aspect }
+    var shown: Bool { frames > 0 || winios_surface_present_count() > 0 }
     var frames: UInt64 { madeira_shown_frame_count() }
 
     var end: GameEnd? {
@@ -177,8 +178,18 @@ final class WineEngine: Engine {
     /// Where the pointer is, in pixels of Windows. Nil while the game turns its camera and has no pointer.
     private var pointer: (x: Int32, y: Int32)?
 
-    func send(_ input: Input) {
-        guard running else { return }
+    private lazy var pace = InputPace(
+        now: { ProcessInfo.processInfo.systemUptime },
+        after: { seconds, work in
+            // It stays on the main thread.
+            nonisolated(unsafe) let work = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { work() }
+        },
+        send: { [weak self] input in MainActor.assumeIsolated { self?.pass(input) } })
+
+    func send(_ input: Input) { if running { pace.take(input) } }
+
+    private func pass(_ input: Input) {
         switch input {
         case .point(let x, let y):
             // The picture may be only a window of the game.
@@ -204,9 +215,14 @@ final class WineEngine: Engine {
     }
 
     func write(_ text: String) {
-        guard running else { return }
-        // Not faster than a hand could: many games look at the keyboard only once per picture.
-        for stroke in Stroke.typing(text) { winios_try_post_text(stroke.letter, Int32(stroke.key), stroke.shift ? 1 : 0, 30) }
+        Task {
+            for stroke in Stroke.typing(text) {
+                // Not faster than a hand could, for the same games. A long text waits until the game has read its start.
+                while running, winios_try_post_text(stroke.letter, Int32(stroke.key), stroke.shift ? 1 : 0, 30) == 0 {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+        }
     }
 
     func pause(_ on: Bool) {

@@ -13,6 +13,8 @@ final class Gamepads {
             }
         }
         look()
+        // Sometimes iOS puts a new object in the place of a gamepad, and the sticks of the old one stand still.
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
     }
 
     /// Nothing is pressed while the player is away.
