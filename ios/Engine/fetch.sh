@@ -30,7 +30,8 @@ fetch_source() {
 941b155dbbf03c0e9af95950202f3334e4399e15076894900f04c1cbe782bbb5 build/gnutls-ios/build.sh
 073f903be98e973ff38f4d79f2c48d61ef938754a77b1caedda79c9f05a068c2 app/Madeira/d3d12/libmetalirconverter.dylib
 END
-    patch -s -d "part/$top" -p1 < full-window.patch
+    local repair
+    for repair in *.patch; do patch -s -d "part/$top" -p1 < "$repair"; done
     mv "part/$top" source
 }
 

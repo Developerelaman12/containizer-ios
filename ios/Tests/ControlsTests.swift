@@ -31,6 +31,27 @@ func controlsTests() {
         down(c, 1, 433 + 390 * 4.0 / 3 / 2, 195)
         equal(take().first, .point(x: 1, y: 0.5))
     }
+    test("a game in a window is seen in its own shape, and touches find it") {
+        var stage = Stage(screen: CGSize(width: 1280, height: 720))
+        func at(_ x: Double, _ y: Double, _ pixel: (x: Int32, y: Int32), line: Int = #line) {
+            check(stage.pixel(x, y) == pixel, "\(stage.pixel(x, y)) is not \(pixel)", line: line)
+        }
+        equal(stage.picture, CGRect(x: 0, y: 0, width: 1, height: 1))
+        at(0, 0, (0, 0))
+        at(1, 1, (1279, 719))
+        // A game made for old screens.
+        stage.window = CGRect(x: 182, y: 29, width: 912, height: 684)
+        equal(stage.picture, CGRect(x: 0.125, y: 0, width: 0.75, height: 1))
+        at(0.125, 0, (182, 29))
+        at(0.5, 0.5, (637, 370))
+        at(0.875, 1, (1093, 712))
+        // The black sides belong to its edges.
+        at(0, 0.5, (182, 370))
+        at(1, 0.5, (1093, 370))
+        stage.window = CGRect(x: 0, y: 100, width: 1280, height: 360)
+        equal(stage.picture, CGRect(x: 0, y: 0.25, width: 1, height: 0.5))
+        at(0.5, 0.75, (639, 459))
+    }
     test("the camera turns by dragging and clicks by a tap") {
         let c = make()
         press(c, .touch)

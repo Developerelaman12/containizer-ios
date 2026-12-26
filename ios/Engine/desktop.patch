@@ -1,0 +1,18 @@
+--- a/wine/dlls/win32u/window.c
++++ b/wine/dlls/win32u/window.c
+@@ -622,9 +622,13 @@
+  */
+ WND *get_win_ptr( HWND hwnd )
+ {
+-    WND *win;
++    WND *win = get_user_handle_ptr( hwnd, NTUSER_OBJ_WINDOW );
+ 
+-    if ((win = get_user_handle_ptr( hwnd, NTUSER_OBJ_WINDOW )) == WND_OTHER_PROCESS)
++    /* Containizer 2026-12-26: here the server makes the desktop for the program that asks first, not for Explorer. The
++     * number of that window then belongs to a program that knows nothing of it, which took the desktop for a window that
++     * is gone: it never activated the windows it showed, lost the first click and did not get the size of the desktop. */
++    if (!win && is_valid_entry( hwnd, NTUSER_OBJ_WINDOW )) win = WND_OTHER_PROCESS;
++    if (win == WND_OTHER_PROCESS)
+     {
+         if (is_desktop_window( hwnd )) win = WND_DESKTOP;
+     }
