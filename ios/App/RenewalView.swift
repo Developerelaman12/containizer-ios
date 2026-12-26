@@ -51,7 +51,7 @@ struct RenewalView: View {
     }
 }
 
-/// Signs in to Apple. The fields lie at the top, because the keyboard hides half of the screen.
+/// Signs in to Apple. The fields lie at the very top: the keyboard with its line of suggestions leaves only a third of the screen.
 struct SignInScreen: View {
     let renewal: Renewal
     let close: () -> Void
@@ -66,55 +66,54 @@ struct SignInScreen: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) {
-                    Text(title).font(.heading).foregroundStyle(Color.brand)
-                    Spacer()
-                    Button("Назад") { talk.stop(); close() }.buttonStyle(Pill(filled: false, tint: .white))
-                }
-                switch talk.step {
-                case .name: names
-                case .waiting:
-                    HStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    switch talk.step {
+                    case .name: names
+                    case .code(let question): codeField(question)
+                    case .waiting:
                         ProgressView().tint(.white)
                         Text("Спрашиваю Apple…").font(.strong)
                     }
-                    .frame(minHeight: 50)
-                case .code(let question): codes(question)
+                    Spacer(minLength: 0)
+                    Button("Назад") { talk.stop(); close() }.buttonStyle(Pill(filled: false, tint: .white))
+                }
+                .frame(minHeight: 50)
+                switch talk.step {
+                case .name:
+                    if let trouble = talk.trouble, trouble != .stopped { Text(trouble.advice).font(.strong) }
+                    Text("Нужен тот Apple ID, с которым ставили Containizer. Пароль нужен только для входа в Apple: программа его не сохраняет и никому не передаёт.").font(.text)
+                case .code(let question): ways(question)
+                case .waiting: EmptyView()
                 }
             }
-            .frame(width: 640, alignment: .leading).padding(.vertical, 12)
+            .frame(width: 680, alignment: .leading).padding(.vertical, 6)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
         .foregroundStyle(.white).environment(\.night, true)
-        .onAppear { field = .name }
+        // No keyboard before a touch: it would hide what is written below.
         .onDisappear { talk.stop() }
     }
 
-    private var title: String { if case .code = talk.step { return "Код от Apple" } else { return "Вход в Apple ID" } }
-
     @ViewBuilder private var names: some View {
-        HStack(spacing: 8) {
-            TextField("Apple ID", text: $name, prompt: hint("Почта или номер"))
-                .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .submitLabel(.next).focused($field, equals: .name).onSubmit { field = .password }.modifier(Entry())
-            SecureField("Пароль", text: $password, prompt: hint("Пароль"))
-                .textContentType(.password).submitLabel(.go).focused($field, equals: .password).onSubmit(enter).modifier(Entry())
-            Button("Войти", action: enter).buttonStyle(Pill(tint: .brand)).disabled(name.isEmpty || password.isEmpty)
-        }
-        if let trouble = talk.trouble { Text(trouble.advice).font(.strong) }
-        Text("Нужен тот Apple ID, с которым ставили Containizer. Пароль нужен только для входа в Apple: программа его не сохраняет и никому не передаёт.").font(.text)
+        TextField("Apple ID", text: $name, prompt: hint("Почта или номер"))
+            .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+            .submitLabel(.next).focused($field, equals: .name).onSubmit { field = .password }.modifier(Entry())
+        SecureField("Пароль", text: $password, prompt: hint("Пароль"))
+            .textContentType(.password).submitLabel(.go).focused($field, equals: .password).onSubmit(enter).modifier(Entry())
+        Button("Войти", action: enter).buttonStyle(Pill(tint: .brand)).disabled(name.isEmpty || password.isEmpty)
     }
 
-    @ViewBuilder private func codes(_ question: AppleQuestion) -> some View {
+    @ViewBuilder private func codeField(_ question: AppleQuestion) -> some View {
         if question.way != .choose {
-            HStack(spacing: 8) {
-                TextField("Код", text: $code, prompt: hint("6 цифр")).keyboardType(.numberPad).textContentType(.oneTimeCode)
-                    .focused($field, equals: .code).modifier(Entry()).frame(width: 220)
-                Button("Готово") { talk.reply(AppleAnswer(code: code)) }.buttonStyle(Pill(tint: .brand)).disabled(code.count < 6)
-            }
-            .onAppear { (code, field) = ("", .code) }
+            TextField("Код", text: $code, prompt: hint("Код от Apple")).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                .focused($field, equals: .code).modifier(Entry()).frame(width: 220)
+                .onAppear { code = "" }
+            Button("Готово") { talk.reply(AppleAnswer(code: code)) }.buttonStyle(Pill(tint: .brand)).disabled(code.count < 6)
         }
+    }
+
+    @ViewBuilder private func ways(_ question: AppleQuestion) -> some View {
         Text(explanation(question)).font(.text)
         HStack(spacing: 8) {
             ForEach(question.numbers, id: \.id) { number in
