@@ -34,6 +34,7 @@ targets:
       GCC_C_LANGUAGE_STANDARD: gnu17
       GCC_WARN_INHIBIT_ALL_WARNINGS: YES
       LIBRARY_SEARCH_PATHS: $(SRCROOT)/Engine/out
+      # The last line: only iOS 27 has this function, which the engine takes into account, but Xcode 26 does not know it.
       OTHER_LDFLAGS: >-
         -lwineserver -lntdll_unix -lwin32u_unix -ldxmt_combined
         -lgnutls -lhogweed -lnettle -lgmp -lavformat -lavcodec -lswresample -lavutil
@@ -41,6 +42,7 @@ targets:
         -framework AudioToolbox -framework CoreFoundation -framework CoreMedia -framework CoreVideo -framework IOKit
         -framework IOSurface -framework Metal -framework MetalFX -framework OpenGLES -framework QuartzCore
         -framework VideoToolbox -weak_framework ExtensionFoundation
+        -Wl,-U,_pipe2
       # The engine finds some of its functions by their names while it runs, so they must all stay in the app itself.
       DEAD_CODE_STRIPPING: NO
       ENABLE_DEBUG_DYLIB: NO

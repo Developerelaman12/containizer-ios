@@ -45,26 +45,50 @@ jobs:
           name: pictures
           path: ios/build/pictures
 
-  engine:
+  cached:
+    # Macs with Xcode 27 are few and often busy, so they are asked only for the parts of the engine that nobody has yet.
     if: inputs.iphone
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      missing: ${{ steps.missing.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+      # The engine is built only once, until these files change.
+      - id: key
+        run: echo "key=${{ hashFiles('ios/Engine/fetch.sh', 'ios/Engine/build.sh', 'ios/Engine/*.patch') }}" >> "$GITHUB_OUTPUT"
+      - id: wine
+        uses: actions/cache/restore@v6
+        with:
+          key: engine-wine-${{ steps.key.outputs.key }}
+          path: ios/Engine/out
+          lookup-only: true
+      - id: graphics
+        uses: actions/cache/restore@v6
+        with:
+          key: engine-graphics-${{ steps.key.outputs.key }}
+          path: ios/Engine/out
+          lookup-only: true
+      - id: missing
+        env:
+          WINE: ${{ steps.wine.outputs.cache-hit != 'true' && 'wine' || '' }}
+          GRAPHICS: ${{ steps.graphics.outputs.cache-hit != 'true' && 'graphics' || '' }}
+        run: echo "parts=$(jq -nc '[env.WINE, env.GRAPHICS] - [""]')" | tee -a "$GITHUB_OUTPUT"
+
+  engine:
+    needs: cached
+    if: needs.cached.outputs.missing != '[]'
     runs-on: xcode-27
     strategy:
       fail-fast: false
       matrix:
-        part: [wine, graphics]
+        part: ${{ fromJson(needs.cached.outputs.missing) }}
     steps:
       - uses: actions/checkout@v7
-      # Built only once, until these files change.
-      - id: out
-        uses: actions/cache@v6
-        with:
-          key: engine-${{ matrix.part }}-${{ hashFiles('ios/Engine/fetch.sh', 'ios/Engine/build.sh', 'ios/Engine/*.patch') }}
-          path: ios/Engine/out
-      - if: steps.out.outputs.cache-hit != 'true'
-        run: Engine/fetch.sh source
+      - run: Engine/fetch.sh source
 
       # The longest step is kept as soon as it is done, whatever happens later. With these files it ends at once.
-      - if: matrix.part == 'graphics' && steps.out.outputs.cache-hit != 'true'
+      - if: matrix.part == 'graphics'
         id: llvm
         uses: actions/cache/restore@v6
         with:
@@ -74,34 +98,38 @@ jobs:
             ios/Engine/source/toolchains/llvm-ios-build/lib/*.a
             ios/Engine/source/toolchains/llvm-ios-build/include
             ios/Engine/source/toolchains/llvm-project/llvm/include
-      - if: matrix.part == 'graphics' && steps.out.outputs.cache-hit != 'true'
+      - if: matrix.part == 'graphics'
         run: Engine/build.sh llvm
-      - if: matrix.part == 'graphics' && steps.out.outputs.cache-hit != 'true' && steps.llvm.outputs.cache-hit != 'true'
+      - if: matrix.part == 'graphics' && steps.llvm.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           key: ${{ steps.llvm.outputs.cache-primary-key }}
           path: *llvm
 
-      - if: steps.out.outputs.cache-hit != 'true'
-        run: Engine/build.sh ${{ matrix.part }}
-      - uses: actions/upload-artifact@v7
+      - run: Engine/build.sh ${{ matrix.part }}
+      - uses: actions/cache/save@v6
         with:
-          name: engine-${{ matrix.part }}
+          key: engine-${{ matrix.part }}-${{ needs.cached.outputs.key }}
           path: ios/Engine/out
-          if-no-files-found: error
-          retention-days: 1
 
   iphone:
-    needs: engine
-    runs-on: xcode-27
+    needs: [cached, engine]
+    # Also when nothing of the engine had to be built.
+    if: ${{ !cancelled() && needs.cached.result == 'success' && contains(fromJson('["success", "skipped"]'), needs.engine.result) }}
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/cache/restore@v6
         with:
-          pattern: engine-*
-          merge-multiple: true
+          key: engine-wine-${{ needs.cached.outputs.key }}
           path: ios/Engine/out
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        with:
+          key: engine-graphics-${{ needs.cached.outputs.key }}
+          path: ios/Engine/out
+          fail-on-cache-miss: true
       - run: Engine/fetch.sh
       - run: brew install xcodegen && ./build-ipa.sh
       - uses: actions/upload-artifact@v7
