@@ -8,7 +8,7 @@ final class DemoEngine: Engine {
     private let yard = Yard()
     private let note = UILabel(frame: CGRect(x: 0, y: 60, width: 0, height: 24))
     private var asked = 0
-    private var shown: Date?
+    private var started: Date?
     private(set) var used = false
     private(set) var end: GameEnd?
 
@@ -24,7 +24,8 @@ final class DemoEngine: Engine {
 
     var view: UIView { yard }
     var aspect: Double { 16.0 / 9 }
-    var frames: UInt64 { shown.map { UInt64(max(0, Date().timeIntervalSince($0)) * 60) } ?? 0 }
+    var shown: Bool { started != nil }
+    var frames: UInt64 { started.map { UInt64(max(0, Date().timeIntervalSince($0)) * 60) } ?? 0 }
 
     func prepare() {}
 
@@ -39,7 +40,7 @@ final class DemoEngine: Engine {
         Task {
             try await Task.sleep(for: .seconds(4))
             yard.isHidden = false
-            shown = Date()
+            started = Date()
         }
     }
 

@@ -2,25 +2,25 @@ import Foundation
 
 func messagesTests() {
     test("leaving a game is not a failure") {
-        equal(Failure.of(code: 0, log: "", frames: 500), nil)
-        equal(Failure.of(code: 1, log: "err: something small", frames: 500), nil)
-        equal(Failure.of(code: nil, log: "", frames: 500), nil)
+        equal(Failure.of(code: 0, log: "", shown: true), nil)
+        equal(Failure.of(code: 1, log: "err: something small", shown: true), nil)
+        equal(Failure.of(code: nil, log: "", shown: true), nil)
     }
     test("a crash in the middle of a game is noticed") {
-        equal(Failure.of(code: 0xC000_0005, log: "", frames: 500), .crashed)
-        equal(Failure.of(code: 5, log: "wine: Unhandled page fault on read access", frames: 500), .crashed)
-        equal(Failure.of(code: 0xC000_0017, log: "", frames: 500), .memory)
-        equal(Failure.of(code: 3, log: "wine: Unhandled exception\nDXGI_ERROR_DEVICE_REMOVED", frames: 500), .graphics)
+        equal(Failure.of(code: 0xC000_0005, log: "", shown: true), .crashed)
+        equal(Failure.of(code: 5, log: "wine: Unhandled page fault on read access", shown: true), .crashed)
+        equal(Failure.of(code: 0xC000_0017, log: "", shown: true), .memory)
+        equal(Failure.of(code: 3, log: "wine: Unhandled exception\nDXGI_ERROR_DEVICE_REMOVED", shown: true), .graphics)
     }
     test("a missing library is named") {
         let end = " (which is needed by L\"C:\\\\Games\\\\a.exe\") not found\n0024:err:module:loader_init Importing dlls failed"
-        equal(Failure.of(code: 53, log: "0024:err:module:import_dll Library MSVCP140.dll" + end, frames: 0), .missingFile("MSVCP140.dll"))
-        equal(Failure.of(code: 53, log: "0024:err:module:import_dll Library L\"a b.dll\"" + end, frames: 0), .missingFile("b.dll"))
+        equal(Failure.of(code: 53, log: "0024:err:module:import_dll Library MSVCP140.dll" + end, shown: false), .missingFile("MSVCP140.dll"))
+        equal(Failure.of(code: 53, log: "0024:err:module:import_dll Library L\"a b.dll\"" + end, shown: false), .missingFile("b.dll"))
     }
     test("a game without a picture has not started") {
-        equal(Failure.of(code: 0, log: "", frames: 0), .noPicture)
-        equal(Failure.of(code: 1, log: "", frames: 0), .notStarted)
-        equal(Failure.of(code: 1, log: "write: No space left on device", frames: 0), .noSpace)
+        equal(Failure.of(code: 0, log: "", shown: false), .noPicture)
+        equal(Failure.of(code: 1, log: "", shown: false), .notStarted)
+        equal(Failure.of(code: 1, log: "write: No space left on device", shown: false), .noSpace)
     }
     test("a note is told once") {
         let note = RunningNote.keep(Places(documents: folder("d"), support: folder("s")))
