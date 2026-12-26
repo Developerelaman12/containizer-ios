@@ -42,6 +42,7 @@ final class WineEngine: Engine {
         try? FileManager.default.moveItem(at: file, to: old)
         freopen(file.path, "a", stderr)
 
+        try? FileManager.default.removeItem(at: Self.memoryFile)
         PairingStore.takeIn(from: places.documents)
         UntriedRepairs.switchOff()
         setenv("MTL_HUD_INSIGHTS_ENABLED", "0", 1)
@@ -101,7 +102,16 @@ final class WineEngine: Engine {
         running = true
         setLimit(limit)
         picture.keepFast(true)
+        // As soon as the engine has it open, nobody else needs to find it. Then iOS takes the room back by itself when the
+        // game ends, in whatever way.
+        Task {
+            while !shown { try? await Task.sleep(for: .seconds(1)) }
+            try? FileManager.default.removeItem(at: Self.memoryFile)
+        }
     }
+
+    /// The engine puts there what does not fit into the memory: up to 8 GB in a heavy game.
+    private static let memoryFile = FileManager.default.temporaryDirectory.appendingPathComponent("madeira-swap.bin")
 
     /// iOS runs translated code only in an app that is being debugged. A small helper inside the app does that:
     /// it connects to this iPhone the way a computer would, with the key of `PairingKey`.

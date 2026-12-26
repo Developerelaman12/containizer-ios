@@ -26,6 +26,11 @@ extension Phone {
         return result == KERN_SUCCESS ? Int((info.max_address - info.min_address) >> 30) : 0
     }
 
+    static func room(for game: Game, _ places: Places) async -> Room {
+        let size = await Task.detached { Library.size(of: game, places) }.value
+        return Room(game: size, free: free(places) ?? 0, readsPacked: MTLCreateSystemDefaultDevice()?.supportsBCTextureCompression ?? false)
+    }
+
     /// Free space in bytes, for a game that is going to be added.
     static func free(_ places: Places) -> Int? {
         let values = try? places.documents.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])

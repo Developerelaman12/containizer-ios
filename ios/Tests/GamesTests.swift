@@ -178,6 +178,32 @@ func gamesTests() {
         """)
         equal([0, 30, 40, 60].map(LaunchPlan.pace), [0, 3, 4, 1])
     }
+    test("a heavy game gets by with less memory") {
+        let gb = 1 << 30
+        func plan(_ size: Int, free: Int = 50 << 30, packed: Bool = false, _ architecture: Architecture = .x64) -> LaunchPlan {
+            var heavy = game
+            heavy.report.architecture = architecture
+            return LaunchPlan(heavy, room: Room(game: size, free: free, readsPacked: packed))
+        }
+        // MiSide has 0.6 GB and runs well as it is.
+        for light in [plan(gb), plan(4 * gb, .x86)] {
+            equal(light.settings["swap-mb"], nil)
+            equal(light.environment["DXMT_CONFIG"], nil)
+        }
+        let heavy = plan(4 * gb)
+        equal([heavy.settings["swap-mb"], heavy.settings["swap-mode"]], ["8192", "2"])
+        equal(["MADEIRA_DXMT_RING_TRIM", "MADEIRA_DXMT_BC_ASTC", "MADEIRA_DXMT_ASTC_CLAMP", "DXMT_CONFIG"].map { heavy.environment[$0] }, ["1", "1", "1", "d3d11.mipClampBC=2"])
+        // The iPhone must not run out of storage.
+        equal([3, 4, 6, 100].map { plan(4 * gb, free: $0 * gb).settings["swap-mb"] }, [nil, "1024", "3072", "8192"])
+        // Pictures stay as they are where they fit.
+        equal(plan(4 * gb, packed: true).environment["MADEIRA_DXMT_ASTC_CLAMP"], nil)
+        equal(plan(4 * gb, packed: true).environment["DXMT_CONFIG"], nil)
+        equal(plan(4 * gb, packed: true).settings["swap-mode"], "2")
+
+        put(Data(count: 700), "My Game/bin/a.exe", in: places.games)
+        put(Data(count: 41), "My Game/data/deep/b", in: places.games)
+        equal(Library.size(of: game, places), 741)
+    }
     test("Windows speaks the language of the iPhone") {
         let languages = ["ru-KG": "ru_RU", "ru": "ru_RU", "en-KG": "en_US", "zh-Hans-KG": "zh_CN", "zh-Hant-HK": "zh_TW", "": "en_US"]
         for (language, locale) in languages { equal(LaunchPlan.locale(language), locale + ".UTF-8") }
