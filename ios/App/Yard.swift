@@ -28,6 +28,7 @@ final class Yard: UIView {
             angle += Double(dx) * 0.0022
             tilt = max(-0.5, min(tilt + Double(dy) * 0.0022, 0.5))
         }
+        link?.isPaused = false
     }
 
     override func didMoveToWindow() {
@@ -49,7 +50,10 @@ final class Yard: UIView {
         jump += speed * time
         speed -= 13 * time
         if jump <= 0 { (jump, speed) = (0, 0) }
+        if last > wheelUntil { wheel = 0 }
         setNeedsDisplay()
+        // Nothing moves until the next input, and drawing the whole screen again and again would only heat the phone.
+        if keys.isEmpty && jump == 0 && wheel == 0 { (link.isPaused, last) = (true, 0) }
     }
 
     private func axis(_ key: Int, _ other: Int) -> Double { keys.contains(key) || keys.contains(other) ? 1 : 0 }
@@ -84,7 +88,7 @@ final class Yard: UIView {
 
         // Names of everything pressed: not every key changes something in the yard.
         let mouse = [Keys.leftButton, Keys.rightButton, Keys.middleButton].enumerated().filter { buttons.contains($0.offset) }.map(\.element)
-        let names = (keys.sorted() + mouse + (last < wheelUntil ? [wheel] : [])).map(Keys.name).joined(separator: " + ")
+        let names = (keys.sorted() + mouse + (wheel == 0 ? [] : [wheel])).map(Keys.name).joined(separator: " + ")
         let text = NSAttributedString(string: names, attributes: [.font: UIFont.face(.bold, h / 16), .foregroundColor: UIColor.white])
         text.draw(at: CGPoint(x: (w - text.size().width) / 2, y: h * 0.24))
     }
