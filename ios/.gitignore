@@ -1,0 +1,8 @@
+*.xcodeproj/
+*.ipa
+build/
+Engine/downloads/
+Engine/out/
+Engine/part/
+Engine/runtime/
+Engine/source/

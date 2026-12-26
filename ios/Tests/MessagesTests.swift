@@ -1,0 +1,83 @@
+import Foundation
+
+func messagesTests() {
+    test("leaving a game is not a failure") {
+        equal(Failure.of(code: 0, log: "", frames: 500), nil)
+        equal(Failure.of(code: 1, log: "err: something small", frames: 500), nil)
+        equal(Failure.of(code: nil, log: "", frames: 500), nil)
+    }
+    test("a crash in the middle of a game is noticed") {
+        equal(Failure.of(code: 0xC000_0005, log: "", frames: 500), .crashed)
+        equal(Failure.of(code: 5, log: "wine: Unhandled page fault on read access", frames: 500), .crashed)
+        equal(Failure.of(code: 0xC000_0017, log: "", frames: 500), .memory)
+        equal(Failure.of(code: 3, log: "wine: Unhandled exception\nDXGI_ERROR_DEVICE_REMOVED", frames: 500), .graphics)
+    }
+    test("a missing library is named") {
+        let end = " (which is needed by L\"C:\\\\Games\\\\a.exe\") not found\n0024:err:module:loader_init Importing dlls failed"
+        equal(Failure.of(code: 53, log: "0024:err:module:import_dll Library MSVCP140.dll" + end, frames: 0), .missingFile("MSVCP140.dll"))
+        equal(Failure.of(code: 53, log: "0024:err:module:import_dll Library L\"a b.dll\"" + end, frames: 0), .missingFile("b.dll"))
+    }
+    test("a game without a picture has not started") {
+        equal(Failure.of(code: 0, log: "", frames: 0), .noPicture)
+        equal(Failure.of(code: 1, log: "", frames: 0), .notStarted)
+        equal(Failure.of(code: 1, log: "write: No space left on device", frames: 0), .noSpace)
+    }
+    test("a note is told once") {
+        let note = RunningNote.keep(Places(documents: folder("d"), support: folder("s")))
+        equal(note.take(), nil)
+        note.write(RunningNote(folder: "a", shown: true, away: false))
+        equal(note.take()?.shown, true)
+        equal(note.take(), nil)
+    }
+    test("a game starts by itself only soon after it was asked for") {
+        let now = Date()
+        check(NextStart(folder: "a", asked: now.addingTimeInterval(-60)).isFresh(now), "old after a minute")
+        check(!NextStart(folder: "a", asked: now.addingTimeInterval(-6000)).isFresh(now), "fresh after an hour")
+        check(!NextStart(folder: "a", asked: now.addingTimeInterval(60)).isFresh(now), "asked in the future")
+    }
+    test("only a whole key is taken") {
+        func key(_ secret: Int) -> Data {
+            let plist: [String: Any] = ["public_key": Data(count: 32), "private_key": Data(count: secret), "identifier": "x"]
+            return try! PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        }
+        check(PairingKey.isValid(key(32)), "a good key is refused")
+        check(!PairingKey.isValid(key(31)), "a short key is taken")
+        check(!PairingKey.isValid(Data("hello".utf8)), "text is taken")
+    }
+
+    test("troubles of the start are explained") {
+        func says(_ error: String, _ word: String, line: Int = #line) {
+            check(StartTrouble.advice(error).contains(word), "\(error) gives \(StartTrouble.advice(error))", line: line)
+        }
+        // A key that was refused also breaks the connection, and an unprepared iPhone also times out.
+        says("RemotePairing: Connection reset by peer (os error 54)", "ключ")
+        says("Pair verify failed", "ключ")
+        says("failed to install DDI cryptex: timed out", "Wi-Fi")
+        says("Failed to download Developer Disk Image: Вероятно, соединение с интернетом прервано.", "Wi-Fi")
+        says("Failed while adding a packet: SYN timed out", "VPN")
+        says("The Developer Disk Image is not mounted: timed out", "Wi-Fi")
+        says("Madeira's JIT helper is missing from this installation.", "заново")
+        says("StikDebug did not attach to Madeira within 90 seconds.", "VPN")
+        says("Connection refused (os error 61)", "VPN")
+        says("an address that was hidden", "ещё раз")
+    }
+
+    let phone = Phone(chip: "A15", system: "26.7", version: 26, ramGb: 6, addressesGb: 63, strongGraphics: true)
+    let game = GameReport(architecture: .x64, engine: nil, graphicsApi: .d3d11, findings: [])
+    test("a suitable game and phone have no issues") {
+        equal(forecast(game, on: phone), [])
+        equal(verdict([]), "Препятствий не найдено")
+    }
+    test("obstacles come before doubts") {
+        var hard = game
+        hard.graphicsApi = .d3d12
+        hard.findings = [.graphicsMod, .antiCheat]
+        equal(forecast(hard, on: phone), [.antiCheat, .directX12, .graphicsMod])
+        equal(verdict([.antiCheat, .directX12]), "Скорее всего, не запустится")
+        equal(verdict([.directX12]), "Возможны проблемы")
+    }
+    test("a weak phone is reported") {
+        let weak = Phone(chip: "A12", system: "18.0", version: 18, ramGb: 4, addressesGb: 17, strongGraphics: false)
+        equal(forecast(game, on: weak), [.oldSystem, .fewAddresses, .lowMemory, .weakGraphics])
+    }
+}

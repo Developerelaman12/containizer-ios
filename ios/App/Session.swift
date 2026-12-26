@@ -1,0 +1,225 @@
+import Observation
+import os
+import SwiftUI
+
+/// One game on the screen, or the yard where the buttons are tried.
+@MainActor @Observable
+final class Session {
+    enum Place { case game(any Engine), yard(Yard) }
+
+    enum Phase: Equatable {
+        case checking
+        /// Something must be switched on the iPhone first.
+        case steps(Connection)
+        case starting(slow: Bool)
+        case playing
+        /// iOS lets the app start only one game, and it was started already.
+        case reopen
+        case failed(Failure)
+    }
+
+    /// Nil only in the yard.
+    let game: Game?
+    let place: Place
+    let controls: Controls
+    private(set) var phase = Phase.checking
+    /// Technical text about a failure.
+    private(set) var details = ""
+    /// Frames per second, heat and memory.
+    private(set) var numbers = ""
+    private(set) var choice = GameSettings()
+    private(set) var editor: PadEditor?
+    /// Grows with every step of the editor, which is not observable itself.
+    private(set) var edits = 0
+    private(set) var menu = false
+    var message: String?
+    /// The player is not looking at the game.
+    var away = false { didSet { if away != oldValue { stepAway() } } }
+
+    private let pads: PadStore
+    private let settings: PerGame<GameSettings>
+    private let places: Places
+    private let note: Note<RunningNote>
+    private var frozen = false
+
+    init(_ game: Game?, place: Place, pads: PadStore, settings: PerGame<GameSettings>, places: Places) {
+        (self.game, self.place, self.pads, self.settings, self.places) = (game, place, pads, settings, places)
+        note = RunningNote.keep(places)
+        controls = Controls(pads.load(game)) { input in
+            switch place {
+            case .game(let engine): engine.send(input)
+            case .yard(let yard): yard.take(input)
+            }
+        }
+        if case .game = place { choice = settings.read(game) ?? GameSettings() } else { phase = .playing }
+    }
+
+    var view: UIView {
+        switch place {
+        case .game(let engine): return engine.view
+        case .yard(let yard): return yard
+        }
+    }
+
+    /// Width of the picture divided by its height.
+    var aspect: Double {
+        if case .game(let engine) = place { return engine.aspect } else { return 16.0 / 9 }
+    }
+
+    var isYard: Bool { if case .yard = place { return true } else { return false } }
+
+    // MARK: The way of a game
+
+    /// Lasts from the check of the phone to the end of the game. True if the player has left the game by themselves.
+    func run() async -> Bool {
+        guard case .game(let engine) = place, let game else { return false }
+        if engine.used { phase = .reopen; return false }
+        while true {
+            let state = await engine.connection()
+            if Task.isCancelled { return false }
+            if state == .ready { break }
+            phase = .steps(state)
+            try? await Task.sleep(for: .seconds(1))
+        }
+        guard FileManager.default.isReadableFile(atPath: places.file(of: game).path) else { return fail(.filesGone) }
+        phase = .starting(slow: false)
+        note.write(RunningNote(folder: game.folder, shown: false, away: away))
+        do {
+            try await engine.start(LaunchPlan(game), limit: choice.limit)
+        } catch {
+            return fail(.engine(error.localizedDescription), Self.end(of: engine.log()))
+        }
+        await watch(engine, game)
+        note.clear()
+        let end = engine.end
+        let log = engine.log()
+        details = "Код \(end?.code.map { String($0, radix: 16) } ?? "неизвестен"), кадров: \(engine.frames)\n" + Self.end(of: log)
+        if let failure = Failure.of(code: end?.code, log: log, frames: engine.frames) { return fail(failure, details) }
+        return true
+    }
+
+    /// As much as anybody would read on a phone.
+    private static func end(of log: String) -> String { String(log.suffix(8_000)) }
+
+    private func watch(_ engine: any Engine, _ game: Game) async {
+        let started = Date()
+        var counted: (frames: UInt64, at: Date)?
+        while engine.end == nil, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(phase == .playing ? 1000 : 100))
+            let now = Date(), frames = engine.frames
+            if phase != .playing {
+                if frames > 0 {
+                    phase = .playing
+                    note.write(RunningNote(folder: game.folder, shown: true, away: away))
+                    freezeIfNeeded()
+                } else if now.timeIntervalSince(started) > 60, phase != .starting(slow: true) {
+                    phase = .starting(slow: true)
+                }
+            }
+            // The time of a pause must not count.
+            if let counted, choice.numbers, !frozen {
+                let rate = Double(frames &- counted.frames) / now.timeIntervalSince(counted.at)
+                numbers = "\(Int(rate.rounded())) кадр/с · \(Self.heat) · свободно \(Self.memory) ГБ"
+            }
+            counted = frozen ? nil : (frames, now)
+        }
+    }
+
+    private func fail(_ failure: Failure, _ text: String = "") -> Bool {
+        note.clear()
+        controls.release()
+        (menu, editor, numbers, details) = (false, nil, "", text)
+        phase = .failed(failure)
+        return false
+    }
+
+    /// The game starts by itself when the app is opened again.
+    func planReopening() {
+        if let game { NextStart.keep(places).write(NextStart(folder: game.folder, asked: Date())) }
+    }
+
+    /// Grows with every try to start the game.
+    private(set) var attempt = 0
+
+    /// Only one start is allowed. If it has not come to that, the game may be tried again at once.
+    func retry() {
+        guard case .game(let engine) = place, !engine.used else { phase = .reopen; return }
+        phase = .checking
+        attempt += 1
+    }
+
+    /// The game cannot be ended without the app.
+    func quit() -> Never {
+        note.clear()
+        exit(0)
+    }
+
+    // MARK: Menu and buttons
+
+    func openMenu() { controls.release(); menu = true; freezeIfNeeded() }
+    func closeMenu() { menu = false; freezeIfNeeded() }
+
+    func write(_ text: String) {
+        closeMenu()
+        if case .game(let engine) = place { engine.write(text) }
+    }
+
+    func change(_ choice: GameSettings) {
+        self.choice = choice
+        if !choice.numbers { numbers = "" }
+        if case .game(let engine) = place { engine.setLimit(choice.limit) }
+        do { try settings.write(choice, game) } catch { message = "Не удалось сохранить настройки игры" }
+    }
+
+    func edit() {
+        editor = PadEditor(controls) { [weak self] in self?.edits += 1 }
+        menu = false
+        freezeIfNeeded()
+    }
+
+    func endEditing() {
+        editor = nil
+        savePads()
+        freezeIfNeeded()
+    }
+
+    func resetPads() { editor?.reset(pads.base(game)) }
+
+    private func savePads() {
+        do { try pads.save(controls.pads, game) } catch { message = "Не удалось сохранить кнопки" }
+    }
+
+    // MARK: Pauses
+
+    private func stepAway() {
+        controls.release()
+        // The player may not come back.
+        if away && editor != nil { savePads() }
+        if case .game(let engine) = place { engine.setAway(away) }
+        if let game, phase == .playing, !isYard { note.write(RunningNote(folder: game.folder, shown: true, away: away)) }
+        freezeIfNeeded()
+    }
+
+    /// The game waits while the player is away, in the menu or changes the buttons.
+    /// Not before the first picture: Wine must not run out of time while it starts.
+    private func freezeIfNeeded() {
+        guard case .game(let engine) = place else { return }
+        let freeze = (away || menu || editor != nil) && phase == .playing
+        if freeze != frozen { frozen = freeze; engine.pause(freeze) }
+    }
+
+    // MARK: Numbers
+
+    /// iOS does not tell the temperature, only how bad it is.
+    private static var heat: String {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: return "прохладно"
+        case .fair: return "тепло"
+        case .serious: return "горячо"
+        case .critical: return "перегрев"
+        @unknown default: return "—"
+        }
+    }
+
+    private static var memory: String { String(format: "%.1f", Double(os_proc_available_memory()) / 1_073_741_824) }
+}

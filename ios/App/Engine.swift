@@ -1,0 +1,55 @@
+import UIKit
+
+/// What the iPhone still needs before a game can start.
+enum Connection: Equatable {
+    case noKey
+    case noVpn
+    /// The VPN is on, but the iPhone does not reach itself: mobile data gets in the way.
+    case noAnswer
+    case ready
+}
+
+struct GameEnd: Equatable {
+    /// Nil if it is not known.
+    var code: UInt32?
+}
+
+/// What runs Windows games. The rest of the app knows nothing else about it.
+@MainActor
+protocol Engine: AnyObject {
+    /// The picture of the game. There is one for the whole life of the app.
+    var view: UIView { get }
+    /// Width of the picture divided by its height.
+    var aspect: Double { get }
+    /// A game was started already, and iOS does not allow another one.
+    var used: Bool { get }
+    /// Pictures shown since the start.
+    var frames: UInt64 { get }
+    /// Nil while the game runs.
+    var end: GameEnd? { get }
+
+    /// Once, when the app opens.
+    func prepare()
+    func connection() async -> Connection
+    /// Returns when the game is running. The text of an error is for the player.
+    func start(_ plan: LaunchPlan, limit: Int) async throws
+    func send(_ input: Input)
+    /// The text goes to the place in the game where the cursor is.
+    func write(_ text: String)
+    func pause(_ on: Bool)
+    /// The app is not on the screen: nothing may be drawn or heard.
+    func setAway(_ away: Bool)
+    /// The most frames per second, 0 for no limit.
+    func setLimit(_ limit: Int)
+    /// The end of the technical log.
+    func log() -> String
+}
+
+@MainActor
+enum EngineChoice {
+    #if ENGINE
+    static let engine: any Engine = WineEngine()
+    #else
+    static let engine: any Engine = DemoEngine()
+    #endif
+}

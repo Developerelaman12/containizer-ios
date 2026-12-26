@@ -1,0 +1,31 @@
+# The app without its engine: for the simulator, where Windows games cannot run anyway, and for work on the screens.
+# DemoEngine.swift stands in for the engine, project-engine.yml adds the real one.
+name: Containizer
+options:
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  MARKETING_VERSION: "0.1"
+  CURRENT_PROJECT_VERSION: "1"
+  SWIFT_VERSION: "5.0"
+targets:
+  Containizer:
+    type: application
+    platform: iOS
+    sources: [App, Core, Resources]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.containizer
+      INFOPLIST_FILE: Config/Info.plist
+      TARGETED_DEVICE_FAMILY: "1"
+    scheme:
+      testTargets: [Tour]
+  Tour:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests/Tour.swift, Core]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.containizer.Tour
+      GENERATE_INFOPLIST_FILE: YES
+      TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - target: Containizer

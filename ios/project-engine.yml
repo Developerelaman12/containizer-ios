@@ -1,0 +1,68 @@
+# The whole app, for a real iPhone. First run Engine/fetch.sh and Engine/build.sh.
+include: project.yml
+targets:
+  Containizer:
+    sources:
+      - Engine/Bridge.h
+      - Engine/Gamepads.swift
+      - Engine/NoFex.c
+      - Engine/Shims.swift
+      - Engine/WineEngine.swift
+      # The part of the engine that lives in an app. The rest of this folder is the app of its authors.
+      - path: Engine/source/app/Madeira
+        includes:
+          - DonorPool.m
+          - IOSDisplayShim.m
+          - JITAllocator.c
+          - JITBuiltInHost.swift
+          - JITBuiltInMessages.swift
+          - JITNetwork.swift
+          - PrefixExtractor.c
+          - ScreenEffectsEngine.m
+          - StikJITHelper.swift
+          - VideoFrames.m
+          - WineProcessBridge.m
+          - WineServerBridge.m
+          - wine_stubs.c
+          - Winios/*.c
+          - Winios/*.m
+    settings:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ENGINE
+      SWIFT_OBJC_BRIDGING_HEADER: Engine/Bridge.h
+      HEADER_SEARCH_PATHS: $(SRCROOT)/Engine/source/app/Madeira
+      GCC_C_LANGUAGE_STANDARD: gnu17
+      GCC_WARN_INHIBIT_ALL_WARNINGS: YES
+      LIBRARY_SEARCH_PATHS: $(SRCROOT)/Engine/out
+      OTHER_LDFLAGS: >-
+        -lwineserver -lntdll_unix -lwin32u_unix -ldxmt_combined
+        -lgnutls -lhogweed -lnettle -lgmp -lavformat -lavcodec -lswresample -lavutil
+        -lc++ -lz -lsqlite3 -llzma
+        -framework AudioToolbox -framework CoreFoundation -framework CoreMedia -framework CoreVideo -framework IOKit
+        -framework IOSurface -framework Metal -framework MetalFX -framework OpenGLES -framework QuartzCore
+        -framework VideoToolbox -weak_framework ExtensionFoundation
+      # The engine finds some of its functions by their names while it runs, so they must all stay in the app itself.
+      DEAD_CODE_STRIPPING: NO
+      ENABLE_DEBUG_DYLIB: NO
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+      CODE_SIGN_ENTITLEMENTS: Config/Containizer.entitlements
+    dependencies:
+      - target: MadeiraJITHelper
+    postBuildScripts:
+      - name: Put the engine into the app
+        script: '"$SRCROOT/Engine/embed.sh"'
+        basedOnDependencyAnalysis: false
+  # Lets the app run translated code. The engine knows it by this name.
+  MadeiraJITHelper:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - Engine/source/app/MadeiraJITHelper/MadeiraJITHelper.swift
+      - Engine/source/app/Madeira/JITBuiltInMessages.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.containizer.JITHelper
+      INFOPLIST_FILE: Config/JITHelper.plist
+      TARGETED_DEVICE_FAMILY: "1"
+      APPLICATION_EXTENSION_API_ONLY: YES
+      FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/Engine/source/app/Frameworks/StikJIT.xcframework/ios-arm64
+      OTHER_LDFLAGS: -framework StikJIT

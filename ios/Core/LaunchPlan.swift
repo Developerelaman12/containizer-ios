@@ -1,0 +1,80 @@
+import Foundation
+
+/// Everything the engine must know to start one game. The engine reads the names below, see Engine/README.md.
+struct LaunchPlan: Equatable {
+    static let screen = (width: 1280, height: 720)
+
+    let game: Game
+    /// Memory for translated code, in MB. iOS counts all of it as used, so more is not better.
+    let codeMemory: Int
+    /// Environment of the engine.
+    let environment: [String: String]
+    /// Lines of the engine's settings file.
+    let settings: [String: String]
+
+    /// `language` is the first one of the iPhone, such as "ru-KG".
+    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en") {
+        self.game = game
+        codeMemory = 512
+        let path = "C:\\Games\\" + game.exe.replacingOccurrences(of: "/", with: "\\")
+        var environment = [
+            "LC_ALL": Self.locale(language),
+            "MADEIRA_EXE": path,
+            "MADEIRA_ARGS": "",
+            "MADEIRA_WORKDIR": String(path[..<path.lastIndex(of: "\\")!]),
+            "MADEIRA_DESKTOP": "0",
+            "MADEIRA_SCREEN_W": String(Self.screen.width),
+            "MADEIRA_SCREEN_H": String(Self.screen.height),
+            "MADEIRA_SCREEN_SRC": "app",
+            "MADEIRA_NO_STEAM_IDENTITY": "1",
+            "DXMT_CENSUS_THROTTLE": "1",
+        ]
+        var settings: [String: String] = [:]
+        if game.report.architecture == .x86 {
+            environment["MADEIRA_LAUNCH_32BIT"] = "1"
+            // Windows gives a 32-bit game 4 GB of addresses; take them whenever they fit.
+            settings["env.MADEIRA_WOW_MIN_MAP_GB"] = "1"
+            settings["env.MADEIRA_WOW_MIN_FREE_GB"] = "0"
+        }
+        if game.report.engine == .clickteam {
+            // Checked on an iPhone 13 Pro with Graveyard Shift: without the first line two graphics threads wait
+            // for each other at the start; without the second one the white window of the game covers its picture.
+            settings["env.DXMT_WAIT_ON_ADDRESS"] = "0"
+            settings["env.MADEIRA_GAME_WINDOWS"] = "0"
+        }
+        switch game.report.engine {
+        // The garbage collector of such a game stops all threads and reads their stacks: they must really stand still.
+        case .unityIl2cpp: environment["MADEIRA_REAL_SUSPEND"] = "1"
+        // Its starter looks for the C++ libraries of Microsoft, which Wine has, and leaves if they are not announced.
+        case .unreal:
+            environment["MADEIRA_VCRT_ARM64_KEY"] = "1"
+            environment["MADEIRA_VCRT_X64_KEY"] = "1"
+        default: break
+        }
+        self.environment = environment
+        self.settings = settings
+    }
+
+    var settingsFile: String {
+        "# Written by Containizer before every start.\n" + settings.sorted { $0.key < $1.key }.map { "\($0.key) = \($0.value)\n" }.joined()
+    }
+
+    /// The language of Windows: old games show their letters right only in their own one, and new ones start in it.
+    /// Its main country is taken, because Windows knows no Russian of Kyrgyzstan, for example, and would speak English.
+    static func locale(_ language: String) -> String {
+        let own = Locale.Language(identifier: language)
+        let main = Locale.Language(identifier: Locale.Language(languageCode: own.languageCode, script: own.script).maximalIdentifier)
+        guard let code = main.languageCode?.identifier, let country = main.region?.identifier else { return "en_US.UTF-8" }
+        return "\(code)_\(country).UTF-8"
+    }
+
+    /// How the engine names a limit of frames.
+    static func pace(_ limit: Int) -> Int32 {
+        switch limit {
+        case 30: return 3
+        case 40: return 4
+        case 60: return 1
+        default: return 0
+        }
+    }
+}
