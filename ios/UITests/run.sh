@@ -30,8 +30,9 @@ do_boot() {
 do_walk() {
     rm -rf build/pictures
     mkdir build/pictures
-    TEST_RUNNER_PICTURES=$PWD/build/pictures TEST_RUNNER_ARCHIVE=$(documents)/Inbox/polar.zip \
-        xcode test-without-building -collect-test-diagnostics never
+    TEST_RUNNER_PICTURES=$PWD/build/pictures xcode test-without-building -collect-test-diagnostics never
+    # What another app has passed on is a copy.
+    [ ! -e "$(documents)/Inbox/polar.zip" ] || { echo "The archive stayed after its game was taken" >&2; exit 1; }
 }
 
 do_film() {
