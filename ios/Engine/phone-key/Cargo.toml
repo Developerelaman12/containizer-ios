@@ -11,7 +11,7 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 idevice = { version = "=0.1.68", default-features = false, features = ["remote_pairing", "tunnel_tcp_stack", "rsd", "tcp", "misagent", "ring"] }
 # The rules of Apple's sign-in change often, and a new version of this library repairs it then.
-isideload = { version = "=1.0.1", default-features = false, features = ["install", "tokio-mt"] }
+isideload = { version = "=1.0.2", default-features = false, features = ["install", "tokio-mt"] }
 plist = "1"
 rootcause = "0.13"
 # isideload takes the one that the app has chosen.
