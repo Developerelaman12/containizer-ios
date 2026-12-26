@@ -17,8 +17,6 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: app.containizer
       INFOPLIST_FILE: Config/Info.plist
       TARGETED_DEVICE_FAMILY: "1"
-    scheme:
-      testTargets: [Tour]
   Tour:
     type: bundle.ui-testing
     platform: iOS
@@ -29,3 +27,12 @@ targets:
       TARGETED_DEVICE_FAMILY: "1"
     dependencies:
       - target: Containizer
+schemes:
+  Containizer:
+    build:
+      targets:
+        Containizer: all
+    test:
+      targets: [Tour]
+      # The walk takes its own pictures. Xcode would film all of it too, and that is too much for a small Mac.
+      captureScreenshotsAutomatically: false
