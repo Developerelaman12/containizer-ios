@@ -155,6 +155,7 @@ func gamesTests() {
         equal(plan.environment["MADEIRA_EXE"], "C:\\Games\\My Game\\bin\\a.exe")
         equal(plan.environment["MADEIRA_WORKDIR"], "C:\\Games\\My Game\\bin")
         equal(plan.environment["MADEIRA_LAUNCH_32BIT"], nil)
+        equal(plan.environment["MADEIRA_WOW_KEEP_ALERT"], nil)
         equal(plan.environment["MADEIRA_REAL_SUSPEND"], nil)
         equal(plan.environment["FEX_X87REDUCEDPRECISION"], nil)
         equal(plan.settings, [:])
@@ -166,10 +167,10 @@ func gamesTests() {
         old.report.engine = .clickteam
         old.report.delphi = true
         equal(LaunchPlan(old).environment["MADEIRA_LAUNCH_32BIT"], "1")
+        equal(LaunchPlan(old).environment["MADEIRA_WOW_KEEP_ALERT"], "1")
         equal(LaunchPlan(old).environment["FEX_X87REDUCEDPRECISION"], "0")
         equal(LaunchPlan(old).settingsFile, """
         # Written by Containizer before every start.
-        env.DXMT_WAIT_ON_ADDRESS = 0
         env.MADEIRA_GAME_WINDOWS = 0
         env.MADEIRA_WOW_MIN_FREE_GB = 0
         env.MADEIRA_WOW_MIN_MAP_GB = 1
