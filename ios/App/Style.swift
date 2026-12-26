@@ -66,6 +66,11 @@ extension UIFont {
     }
 }
 
+extension Capsule {
+    /// With true half circles at the ends. The usual ones are flatter, and a line around them gets a step.
+    static let round = Capsule(style: .circular)
+}
+
 /// A pill. Filled ones carry the main action of the screen.
 struct Pill: ButtonStyle {
     var filled = true
@@ -79,9 +84,9 @@ struct Pill: ButtonStyle {
             .font(filled ? .heading : .strong).lineLimit(1).fixedSize()
             .foregroundStyle(solid ? Color.white : line)
             .padding(.horizontal, 26).frame(minHeight: 50)
-            .background(solid ? tint : Color.clear, in: Capsule())
-            .overlay(Capsule().strokeBorder(line, lineWidth: 2.5))
-            .contentShape(Capsule())
+            .background(solid ? tint : Color.clear, in: Capsule.round)
+            .overlay(Capsule.round.strokeBorder(line, lineWidth: 2.5))
+            .contentShape(Capsule.round)
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

@@ -3,10 +3,12 @@ import UIKit
 
 /// Stands in for the engine in the simulator, where Windows games cannot run, so that every screen can be seen.
 /// Goes through all the steps of a real start, then shows the yard as a game. Its Esc ends the game with an error.
+/// Every step lasts 5 seconds, or as many as STEP says.
 @MainActor
 final class DemoEngine: Engine {
     private let yard = Yard()
     private let note = UILabel(frame: CGRect(x: 0, y: 60, width: 0, height: 24))
+    private let step = Int(ProcessInfo.processInfo.environment["STEP"] ?? "") ?? 5
     private var asked = 0
     private var started: Date?
     private(set) var used = false
@@ -32,13 +34,13 @@ final class DemoEngine: Engine {
     /// Asked once a second.
     func connection() async -> Connection {
         asked += 1
-        return asked <= 5 ? .noKey : asked <= 10 ? .noVpn : asked <= 15 ? .noAnswer : .ready
+        return asked <= step ? .noKey : asked <= step * 2 ? .noVpn : asked <= step * 3 ? .noAnswer : .ready
     }
 
     func start(_ plan: LaunchPlan, limit: Int) async throws {
         used = true
         Task {
-            try await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(step))
             yard.isHidden = false
             started = Date()
         }
