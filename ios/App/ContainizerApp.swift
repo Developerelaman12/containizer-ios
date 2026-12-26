@@ -29,7 +29,7 @@ struct ContainizerApp: App {
             .onOpenURL { model.open($0) }
             #if !ENGINE
             // The walk through the screens cannot pass a file on.
-            .task { ProcessInfo.processInfo.environment["ARCHIVE"].map { model.open(URL(fileURLWithPath: $0)) } }
+            .task { ProcessInfo.processInfo.environment["ARCHIVE"].map { model.open(model.places.documents.appendingPathComponent($0)) } }
             #endif
             .task {
                 while !Task.isCancelled {
