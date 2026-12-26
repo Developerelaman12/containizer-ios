@@ -4,13 +4,8 @@ import XCTest
 final class Tour: XCTestCase {
     @MainActor
     func testTour() throws {
-        continueAfterFailure = false
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let app = XCUIApplication()
-        self.app = app
         // Long enough for a slow Mac to take a picture of every step before a game.
-        app.launchEnvironment["STEP"] = "20"
-        app.launch()
+        open(["STEP": "20", "NIGHT": "0"])
         try picture("opening")
         // A touch skips what is left of it.
         app.tap()
@@ -75,8 +70,32 @@ final class Tour: XCTestCase {
         try see("Откройте приложение ещё раз", "open again")
     }
 
+    /// The same screens under the stars.
+    @MainActor
+    func testNight() throws {
+        open(["STEP": "0", "NIGHT": "1"])
+        pictures = 50
+        app.tap()
+        try picture("night")
+        try tap("Старый маяк")
+        try picture("another game at night")
+        try tap("Об игре")
+        try see("Файл запуска", "game at night")
+        try tap("Телефон")
+        try see("Процессор", "phone at night")
+    }
+
     @MainActor private var app: XCUIApplication!
     @MainActor private var pictures = 0
+
+    @MainActor
+    private func open(_ environment: [String: String]) {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app = XCUIApplication()
+        app.launchEnvironment = environment
+        app.launch()
+    }
 
     /// Waits for a button and presses it.
     @MainActor

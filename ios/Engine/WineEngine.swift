@@ -79,7 +79,11 @@ final class WineEngine: Engine {
         let places = places
         try await Self.apart { Result { try Self.takeMemory(plan) } }.get()
         used = true
-        try await Self.apart { Result { try Self.startWindows(places) } }.get()
+        try await Self.apart {
+            // The last sound of the app itself is over. The engine sets the sound of the phone up from the beginning.
+            try? AVAudioSession.sharedInstance().setActive(false)
+            return Result { try Self.startWindows(places) }
+        }.get()
         running = true
         setLimit(limit)
         picture.keepFast(true)

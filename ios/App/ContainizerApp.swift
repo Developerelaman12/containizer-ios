@@ -14,16 +14,25 @@ struct ContainizerApp: App {
                 // It is taller than what the keyboard leaves free, and it must not push the game over it out of the screen.
                 MainScreen(model: model).frame(minHeight: 0)
                 if let session = model.session {
-                    GameScreen(session: session, close: model.endSession).id(ObjectIdentifier(session))
+                    GameScreen(session: session, art: model.art, cover: model.cover, close: model.endSession).id(ObjectIdentifier(session))
+                        .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
                 if intro { Intro { intro = false } }
             }
+            .animation(.easeOut(duration: 0.35), value: model.session == nil)
             // A gamepad is for the game. Otherwise its stick would walk over the buttons of the app too.
             .handlesGameControllerEvents(matching: .gamepad)
-            .preferredColorScheme(.light)
+            .preferredColorScheme(model.night ? .dark : .light)
             .statusBarHidden()
             .persistentSystemOverlays(.hidden)
             .task { await model.start() }
+            .task {
+                while !Task.isCancelled {
+                    model.lookAtClock()
+                    try? await Task.sleep(for: .seconds(20))
+                }
+            }
+            .onChange(of: model.hasMusic && phase == .active, initial: true) { _, on in model.sounds.setMusic(on) }
             .onChange(of: phase) {
                 if phase == .active { Task { await model.refresh() } }
             }

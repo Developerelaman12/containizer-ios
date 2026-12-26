@@ -3,6 +3,9 @@ import SwiftUI
 /// A game, the buttons over it and everything that the player is told about it.
 struct GameScreen: View {
     let session: Session
+    let art: Art
+    /// Where the game lies on the shelf.
+    let cover: CGRect?
     let close: () -> Void
     @Environment(\.scenePhase) private var phase
 
@@ -15,9 +18,11 @@ struct GameScreen: View {
                 Text(session.numbers).font(.face(.bold, 12)).foregroundStyle(.white).shadow(color: .black, radius: 2)
                     .padding(6).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
             }
+            if coming, let game = session.game { Coming(game: game, art: art, from: cover).transition(.opacity) }
             over
             if session.menu { GameMenu(session: session, exit: { if session.isYard { close() } else { session.quit() } }) }
         }
+        .animation(.easeOut(duration: 0.3), value: coming)
         .ignoresSafeArea()
         .defersSystemGestures(on: .all)
         .overlay(alignment: .bottom) {
@@ -32,21 +37,53 @@ struct GameScreen: View {
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
+    private var coming: Bool {
+        switch session.phase {
+        case .checking, .starting: return true
+        default: return false
+        }
+    }
+
     @ViewBuilder private var over: some View {
         switch session.phase {
         case .checking, .playing: EmptyView()
         case .steps(let state): StartSteps(state: state, close: close)
         case .starting(let slow):
             VStack(spacing: 14) {
-                ProgressView().tint(.white).controlSize(.large)
-                Text(slow ? "Всё ещё запускаю… Первый раз бывает долгим." : "Запускаю…").font(.strong)
+                HStack(spacing: 12) {
+                    ProgressView().tint(.white)
+                    Text(slow ? "Всё ещё запускаю… Первый раз бывает долгим." : "Запускаю…").font(.strong)
+                }
                 if slow { Button("Закрыть приложение") { session.quit() }.buttonStyle(Pill(filled: false, tint: .white)) }
             }
             .foregroundStyle(.white)
+            .padding(.bottom, 40).frame(maxHeight: .infinity, alignment: .bottom)
         case .reopen: Reopen(session: session, close: close)
         case .failed(let failure):
             FailureView(failure: failure, details: session.details, retry: { session.retry() }, close: close)
         }
+    }
+}
+
+/// The game that is started grows from its place on the shelf and waits in the middle of the screen.
+private struct Coming: View {
+    private static let size: CGFloat = 170
+
+    let game: Game
+    let art: Art
+    let from: CGRect?
+    @State private var here = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            let middle = CGPoint(x: geometry.size.width / 2, y: geometry.size.height * 0.4)
+            Tile(game: game, art: art, size: Self.size)
+                .shadow(color: game.paint.field.opacity(here ? 0.7 : 0), radius: 40)
+                .scaleEffect(here ? 1 : (from?.width ?? 86) / Self.size)
+                .position(here ? middle : from.map { CGPoint(x: $0.midX, y: $0.midY) } ?? middle)
+        }
+        .onAppear { withAnimation(.spring(duration: 0.8, bounce: 0.15)) { here = true } }
+        .accessibilityHidden(true)
     }
 }
 

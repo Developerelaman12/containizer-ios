@@ -25,6 +25,10 @@ final class AppModel {
     private(set) var session: Session?
     /// The app was closed together with this game the last time.
     private(set) var accident: Game?
+    /// Stars and music, from evening to morning.
+    private(set) var night = Night.now
+    /// Where the cover of the chosen game lies on the screen. The game comes forward from there.
+    @ObservationIgnored var cover: CGRect?
     var screen = Screen.games
     /// Shown at the bottom for a few seconds.
     var message: String?
@@ -32,6 +36,7 @@ final class AppModel {
     let places = Places.standard
     let art = Art(places: .standard)
     let engine = EngineChoice.engine
+    let sounds = Sounds()
     private let pads = PadStore(.standard)
     private let settings = PerGame<GameSettings>(folder: Places.standard.support.appendingPathComponent("settings"))
 
@@ -57,6 +62,12 @@ final class AppModel {
     }
 
     func select(_ game: Game) { selected = game.id }
+
+    /// The player goes to another game.
+    func choose(_ game: Game) {
+        sounds.play(.next)
+        select(game)
+    }
 
     func add(_ folder: URL) {
         guard !adding else { return }
@@ -138,6 +149,7 @@ final class AppModel {
     func play(_ game: Game) {
         guard session == nil else { return }
         accident = nil
+        sounds.play(.play)
         session = Session(game, place: .game(engine), pads: pads, settings: settings, places: places)
     }
 
@@ -150,6 +162,13 @@ final class AppModel {
 
     func endSession() { session = nil }
     func forgetAccident() { accident = nil }
+
+    // MARK: The night
+
+    /// The app may stay open until the evening.
+    func lookAtClock() { if night != Night.now { night = Night.now } }
+    /// A game has its own sound.
+    var hasMusic: Bool { night && (session?.isYard ?? true) }
 
     // MARK: The list
 

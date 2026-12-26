@@ -77,15 +77,6 @@ private final class IntroMovie {
         let start, length, sideX, sideY, near, turnX, turnY: Double
     }
 
-    /// The same numbers every time, unlike those of the system.
-    private struct Dice {
-        var state: UInt64
-        mutating func roll(_ from: Double, _ to: Double) -> Double {
-            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return from + (to - from) * Double(state >> 40) / Double(1 << 24)
-        }
-    }
-
     private let columns: Int
     private let blocks: [Block]
     private let rays: [(angle: Double, width: Double, delay: Double)]
