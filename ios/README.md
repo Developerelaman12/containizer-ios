@@ -11,7 +11,7 @@ iOS-приложение Containizer. Написано на SwiftUI с нуля,
 - ввести в игре текст с клавиатуры iPhone;
 - объяснить простыми словами, почему игра закрылась.
 
-Нужна iOS 26 или новее. Проверено на iPhone 13 Pro: MiSide пройдена от начала до конца.
+Нужна iOS 26 или новее. Проверено на iPhone 13 Pro: демо MiSide пройдено от начала до конца.
 
 ```bash
 Tests/run.sh                         # правила приложения, нужен только Swift
@@ -20,7 +20,7 @@ Engine/fetch.sh && Engine/build.sh   # движок: один раз и надо
 ./build-ipa.sh                       # build/Containizer.ipa для iPhone
 ```
 
-Для всего, кроме первого, нужны Mac с Xcode и `brew install xcodegen`, а для движка и IPA – именно Xcode 27. Без своего Mac то же самое делает GitHub: Actions → iOS → Run workflow.
+Для всего, кроме первого, нужны Mac с Xcode и `brew install xcodegen`, а для движка – именно Xcode 27. Без своего Mac то же самое делает GitHub: Actions → iOS → Run workflow.
 
 - `Core`: правила без экрана – разбор игр, библиотека, управление, причины вылетов. От iOS не зависят.
 - `App`: экраны.

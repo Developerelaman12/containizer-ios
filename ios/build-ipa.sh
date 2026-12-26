@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts together the app for a real iPhone: build/Containizer.ipa. Needs a Mac with Xcode 27 and XcodeGen,
+# Puts together the app for a real iPhone: build/Containizer.ipa. Needs a Mac with Xcode 26 or 27, XcodeGen
 # and the engine, see Engine/README.md. Whoever installs the app signs it with their own Apple ID.
 set -euo pipefail
 cd "$(dirname "$0")"
