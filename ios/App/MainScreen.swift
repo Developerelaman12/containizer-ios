@@ -71,8 +71,13 @@ struct MainScreen: View {
                 .background(Color.ink, in: Capsule.round)
                 .overlay(Capsule.round.strokeBorder(Color.white.opacity(0.25)))
                 .padding(16)
-                .onTapGesture { model.message = nil }
+                .onTapGesture {
+                    if message == model.renewal.warning { model.screen = .phone }
+                    model.message = nil
+                }
                 .task(id: message) {
+                    // This one waits for a touch: tomorrow it would be too late.
+                    guard message != model.renewal.warning else { return }
                     try? await Task.sleep(for: .seconds(5))
                     if !Task.isCancelled { model.message = nil }
                 }

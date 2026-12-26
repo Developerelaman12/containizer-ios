@@ -120,6 +120,9 @@ final class Tour: XCTestCase {
         pictures = 80
         app.tap()
         try see("меньше чем через сутки", "last day")
+        // It leads to the page where this can be changed.
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'меньше чем через сутки'")).firstMatch.tap()
+        try see("Войти в Apple ID", "last day, phone")
     }
 
     /// The same screens under the stars.
