@@ -291,10 +291,13 @@ final class WineEngine: Engine {
 }
 
 private extension Stage {
-    static var now: Stage {
+    /// The part of the height that iPhone keeps for its line at the bottom.
+    @MainActor static var edgeNow = 0.0
+
+    @MainActor static var now: Stage {
         var left: Int32 = 0, top: Int32 = 0, width: Int32 = 0, height: Int32 = 0
         winios_screen_size(&width, &height)
-        var stage = Stage(screen: CGSize(width: Int(width), height: Int(height)))
+        var stage = Stage(screen: CGSize(width: Int(width), height: Int(height)), edge: edgeNow)
         // In a tiny window games only try out Direct3D.
         if winios_game_client_rect(&left, &top, &width, &height) != 0, width >= 160, height >= 120 {
             stage.window = CGRect(x: Int(left), y: Int(top), width: Int(width), height: Int(height))
@@ -355,7 +358,10 @@ private final class Picture: UIView {
         let screen = Stage.now.screen
         let width = min(bounds.width, bounds.height * screen.width / screen.height), height = width * screen.height / screen.width
         stage.frame = CGRect(x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: height)
-        let part = Stage(screen: screen, window: shape).picture
+        // The stage can end above the edge of the phone, and then less of it is lost.
+        let bottom = (window?.safeAreaInsets.bottom ?? 0) - (bounds.height - stage.frame.maxY)
+        Stage.edgeNow = height > 0 ? max(0, min(bottom / height, 0.2)) : 0
+        let part = Stage(screen: screen, window: shape, edge: Stage.edgeNow).picture
         surface.frame = CGRect(x: part.minX * width, y: part.minY * height, width: part.width * width, height: part.height * height)
         winios_place_inner_layers()
         winios_compositor_set_host(Unmanaged.passUnretained(stage).toOpaque(), 1)

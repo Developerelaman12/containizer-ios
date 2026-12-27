@@ -55,6 +55,21 @@ func controlsTests() {
         equal(stage.picture, CGRect(x: 0, y: 0.25, width: 1, height: 0.5))
         at(0.5, 0.75, (639, 459))
     }
+    test("a window keeps its lowest buttons away from the edge that belongs to iPhone") {
+        var stage = Stage(screen: CGSize(width: 1280, height: 720), window: CGRect(x: 460, y: 115, width: 360, height: 480), edge: 0.0625)
+        let picture = stage.picture
+        equal(picture.minY, 0)
+        equal(picture.maxY, 0.9375)
+        check(abs(picture.midX - 0.5) < 1e-9 && abs(picture.width * 1280 / (picture.height * 720) - 0.75) < 1e-9, "\(picture)")
+        let low = stage.pixel(0.5, 0.9375), below = stage.pixel(0.5, 1)
+        check(low == (639, 594) && below == low, "\(low), \(below)")
+        // It fits over the edge without becoming smaller.
+        stage.window = CGRect(x: 0, y: 100, width: 1280, height: 360)
+        equal(stage.picture, CGRect(x: 0, y: 0.21875, width: 1, height: 0.5))
+        // A game on the whole screen fills it.
+        stage.window = CGRect(x: 0, y: 0, width: 1280, height: 720)
+        equal(stage.picture, CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
     test("the camera turns by dragging and clicks by a tap") {
         let c = make()
         press(c, .touch)
