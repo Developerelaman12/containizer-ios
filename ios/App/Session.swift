@@ -92,7 +92,7 @@ final class Session {
         if Task.isCancelled { return false }
         note.write(RunningNote(folder: game.folder, shown: false, away: away))
         do {
-            try await engine.start(LaunchPlan(game, room: room), limit: choice.limit)
+            try await engine.start(LaunchPlan(game, room: room, steam: GameRepairs.steamNumber(of: game, places)), limit: choice.limit)
         } catch {
             return fail(.engine(error.localizedDescription), Self.end(of: engine.log()))
         }
