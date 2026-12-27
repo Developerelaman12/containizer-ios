@@ -145,9 +145,16 @@ final class WineEngine: Engine {
         }
     }
 
+    func signs(of game: Game, after end: Run.End, lastTime: Bool) async -> Signs {
+        fflush(stderr)
+        let log = places.documents.appendingPathComponent(lastTime ? "madeira-log.prev.txt" : "madeira-log.txt")
+        return await Self.apart { SelfRepair.signs(in: log, after: end, of: game.title) }
+    }
+
     /// The whole app stands still while the helper prepares the memory.
     nonisolated private static func takeMemory(_ plan: LaunchPlan) throws {
         for (name, value) in plan.environment { setenv(name, value, 1) }
+        LogStore.shared.log("settings of this start: \(plan.settings)")
         try plan.settingsFile.write(to: MadeiraConfig.file, atomically: true, encoding: .utf8)
         // Too many messages to the system would slow the start down. The log file still has them.
         ws_log_quiet = 1

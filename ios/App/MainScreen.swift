@@ -26,7 +26,7 @@ struct MainScreen: View {
             .padding(.horizontal, 12).padding(.vertical, 12)
             .ignoresSafeArea(edges: .bottom)
             if let game = model.accident {
-                FailureView(failure: .closedBySystem, details: "", retry: { model.play(game) }, close: model.forgetAccident)
+                FailureView(failure: .closedBySystem, isCured: model.isCured, details: "", retry: { model.play(game) }, close: model.forgetAccident)
             }
         }
         .environment(\.night, model.night)

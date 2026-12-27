@@ -27,10 +27,10 @@ struct LaunchPlan: Equatable {
     let settings: [String: String]
 
     /// `language` is the first one of the iPhone, such as "ru-KG".
-    /// `steam` is the number of the game in Steam.
-    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil, steam: Int? = nil) {
+    /// `steam` is the number of the game in Steam, `care` what the game got after its failures.
+    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil, steam: Int? = nil, care: Care = Care()) {
         self.game = game
-        codeMemory = 512
+        codeMemory = care.lines["pool"].flatMap(Int.init) ?? 512
         let path = "C:\\Games\\" + game.exe.replacingOccurrences(of: "/", with: "\\")
         var environment = [
             "LC_ALL": Self.locale(language),
@@ -101,8 +101,21 @@ struct LaunchPlan: Equatable {
             }
         }
         // What a kind of games needs is said above. This is for single games.
-        self.environment = environment.merging(GameRepairs.environment(for: game, steam: steam)) { ours, _ in ours }
+        environment.merge(GameRepairs.environment(for: game, steam: steam)) { ours, _ in ours }
+        // The log of this very game knows better. The engine looks for some of these names only in its file.
+        for (name, value) in care.lines {
+            settings[name] = value
+            if name.hasPrefix(Self.env) { environment[String(name.dropFirst(Self.env.count))] = value }
+        }
+        self.environment = environment
         self.settings = settings
+    }
+
+    private static let env = "env."
+
+    /// `name` is one of the settings file.
+    func has(_ name: String, _ value: String) -> Bool {
+        settings[name] == value || (name.hasPrefix(Self.env) && environment[String(name.dropFirst(Self.env.count))] == value)
     }
 
     var settingsFile: String {

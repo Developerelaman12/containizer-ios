@@ -7,6 +7,10 @@ struct RunningNote: Codable, Equatable {
     var shown: Bool
     /// The player has left the app: iOS or the player may close it then, and that is not a failure.
     var away: Bool
+    /// The player has closed the game.
+    var left = false
+    /// How long it has been running, more or less.
+    var seconds = 0.0
 
     static func keep(_ places: Places) -> Note<RunningNote> { Note(file: places.support.appendingPathComponent("running.json")) }
 }

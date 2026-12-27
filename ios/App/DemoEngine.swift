@@ -77,6 +77,9 @@ final class DemoEngine: Engine {
     func pause(_ on: Bool) {}
     func setAway(_ away: Bool) {}
     func setLimit(_ limit: Int) {}
+    func signs(of game: Game, after end: Run.End, lastTime: Bool) async -> Signs {
+        Signs(repairs: [Repair(id: "demo", lines: ["env.DEMO": "1"])], seen: ["demo"])
+    }
     func log() -> String { "err:seh:dispatch_exception access violation at 0000000140001000" }
 }
 

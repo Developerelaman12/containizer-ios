@@ -30,6 +30,8 @@ final class AppModel {
     private(set) var session: Session?
     /// The app was closed together with this game the last time.
     private(set) var accident: Game?
+    /// Its next start will be another one, see `Care`.
+    private(set) var isCured = false
     /// Stars and music, from evening to morning.
     private(set) var night = Night.now
     /// Where the cover of the chosen game lies on the screen. The game comes forward from there.
@@ -57,12 +59,17 @@ final class AppModel {
         await refresh()
         loading = false
         let next = NextStart.keep(places).take(), note = RunningNote.keep(places).take()
+        if let note, let game = games.first(where: { $0.folder == note.folder }) {
+            let run = Run(end: note.left || note.away ? .left : .closed, seconds: note.seconds, shown: note.shown)
+            let plan = LaunchPlan(game, steam: GameRepairs.steamNumber(of: game, places), care: Care.keep(places).read(game) ?? Care())
+            isCured = await engine.care(for: game, after: run, plan, lastTime: true, places)
+        }
         if let early {
             add(early)
         } else if let next, next.isFresh(Date()), let game = games.first(where: { $0.folder == next.folder }) {
             select(game)
             play(game)
-        } else if let note, !note.away {
+        } else if let note, !note.away, !note.left {
             accident = games.first { $0.folder == note.folder }
         }
         await renewal.look()
@@ -166,6 +173,7 @@ final class AppModel {
                 art.remove(game)
                 pads.remove(game)
                 settings.remove(game)
+                Care.keep(places).remove(game)
                 screen = .games
             } catch {
                 message = "Не удалось удалить игру: \(error.localizedDescription)"
