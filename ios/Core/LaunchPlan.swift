@@ -89,7 +89,8 @@ struct LaunchPlan: Equatable {
             environment["MADEIRA_VCRT_X64_KEY"] = "1"
         default: break
         }
-        if let room, room.isTight, game.report.architecture == .x64 {
+        // Unreal packs its files, so a game of it needs much more memory than they show: one of less than 2 GB took 4 GB.
+        if let room, room.isTight || game.report.engine == .unreal, game.report.architecture == .x64 {
             // What does not fit into the memory waits in a file. Some room is left for the iPhone itself.
             let file = min(8192, room.free >> 20 - 3072)
             if file >= 1024 { (settings["swap-mb"], settings["swap-mode"]) = (String(file), "2") }
@@ -99,8 +100,8 @@ struct LaunchPlan: Equatable {
                 // is hardly seen on such a small screen. This works for those that come at once with their data.
                 environment["MADEIRA_DXMT_BC_ASTC"] = "1"
                 environment["MADEIRA_DXMT_ASTC_CLAMP"] = "1"
-                // The rest stay unpacked, so they lose two sizes to be as small.
-                environment["DXMT_CONFIG"] = "d3d11.mipClampBC=2"
+                // The rest stay unpacked, so they lose two sizes to be as small. For a game with few files one is enough.
+                environment["DXMT_CONFIG"] = "d3d11.mipClampBC=\(room.isTight ? 2 : 1)"
             }
         }
         // What a kind of games needs is said above. This is for single games.

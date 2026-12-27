@@ -233,9 +233,10 @@ func gamesTests() {
     }
     test("a heavy game gets by with less memory") {
         let gb = 1 << 30
-        func plan(_ size: Int, free: Int = 50 << 30, packed: Bool = false, _ architecture: Architecture = .x64) -> LaunchPlan {
+        func plan(_ size: Int, free: Int = 50 << 30, packed: Bool = false, _ architecture: Architecture = .x64, engine: GameEngine? = nil) -> LaunchPlan {
             var heavy = game
             heavy.report.architecture = architecture
+            if let engine { heavy.report.engine = engine }
             return LaunchPlan(heavy, room: Room(game: size, free: free, readsPacked: packed))
         }
         // MiSide has 0.6 GB and runs well as it is.
@@ -246,6 +247,12 @@ func gamesTests() {
         let heavy = plan(4 * gb)
         equal([heavy.settings["swap-mb"], heavy.settings["swap-mode"]], ["8192", "2"])
         equal(["MADEIRA_DXMT_RING_TRIM", "MADEIRA_DXMT_BC_ASTC", "MADEIRA_DXMT_ASTC_CLAMP", "DXMT_CONFIG"].map { heavy.environment[$0] }, ["1", "1", "1", "d3d11.mipClampBC=2"])
+        // Unreal packs its files.
+        let packed = plan(gb, engine: .unreal)
+        equal(packed.settings["swap-mode"], "2")
+        equal(packed.environment["DXMT_CONFIG"], "d3d11.mipClampBC=1")
+        equal(plan(4 * gb, engine: .unreal).environment["DXMT_CONFIG"], "d3d11.mipClampBC=2")
+        equal(plan(gb, .x86, engine: .unreal).settings["swap-mb"], nil)
         // The iPhone must not run out of storage.
         equal([3, 4, 6, 100].map { plan(4 * gb, free: $0 * gb).settings["swap-mb"] }, [nil, "1024", "3072", "8192"])
         // Pictures stay as they are where they fit.
