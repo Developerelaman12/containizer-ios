@@ -167,6 +167,10 @@ func gamesTests() {
             equal(plan.environment[name], nil)
             equal(LaunchPlan(unity).environment[name], "1")
         }
+        equal(LaunchPlan(unity).environment["MADEIRA_MZ_VIEW_CHECK"], nil)
+        unity.report.engine = .unity
+        equal(LaunchPlan(unity).environment["MADEIRA_MZ_VIEW_CHECK"], "1")
+        equal(LaunchPlan(unity).environment["MADEIRA_REAL_SUSPEND"], nil)
         var old = game
         old.report.architecture = .x86
         old.report.delphi = true
