@@ -29,6 +29,7 @@ func put(_ data: Data = Data(), _ path: String, in folder: URL) -> URL {
     return url
 }
 
+careTests()
 controlsTests()
 gamesTests()
 messagesTests()

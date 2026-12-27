@@ -17,6 +17,9 @@ enum Failure: Equatable {
         }
     }
 
+    /// Instead of the advice if `Care` has found something.
+    static let cured = "Containizer прочитал журнал игры и нашёл вероятную причину. В следующий раз игра запустится с другими настройками. Попробуйте снова."
+
     var advice: String {
         switch self {
         case .filesGone: return "Файл игры не открывается. Возможно, её папку удалили или переименовали. Верните её на место или добавьте игру заново."

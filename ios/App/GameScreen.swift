@@ -60,7 +60,7 @@ struct GameScreen: View {
             .padding(.bottom, 40).frame(maxHeight: .infinity, alignment: .bottom)
         case .reopen: Reopen(session: session, close: close)
         case .failed(let failure):
-            FailureView(failure: failure, details: session.details, retry: { session.retry() }, close: close)
+            FailureView(failure: failure, isCured: session.isCured, details: session.details, retry: { session.retry() }, close: close)
         }
     }
 }
@@ -164,6 +164,7 @@ private struct Reopen: View {
 /// Tells in plain words why the game has ended and what to try. The technical text is one touch away.
 struct FailureView: View {
     let failure: Failure
+    var isCured = false
     let details: String
     let retry: () -> Void
     let close: () -> Void
@@ -173,7 +174,7 @@ struct FailureView: View {
         Centered {
             VStack(alignment: .leading, spacing: 12) {
                 Text(failure.title).font(.title)
-                Text(failure.advice).font(.text)
+                Text(isCured ? Failure.cured : failure.advice).font(.text)
                 HStack(spacing: 8) {
                     Button("Попробовать снова", action: retry).buttonStyle(Key(chosen: true))
                     Button("Закрыть", action: close).buttonStyle(Key())

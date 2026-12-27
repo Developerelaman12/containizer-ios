@@ -25,6 +25,8 @@ final class Session {
     private(set) var phase = Phase.checking
     /// Technical text about a failure.
     private(set) var details = ""
+    /// The next start will be another one, see `Care`.
+    private(set) var isCured = false
     /// Frames per second, heat and memory.
     private(set) var numbers = ""
     private(set) var choice = GameSettings()
@@ -40,6 +42,8 @@ final class Session {
     private let settings: PerGame<GameSettings>
     private let places: Places
     private let note: Note<RunningNote>
+    private var running: RunningNote?
+    private var began = Date()
     /// What else must be done as soon as the iPhone can reach itself.
     private let ready: () async -> Void
     private var frozen = false
@@ -90,26 +94,33 @@ final class Session {
         await ready()
         let room = await Phone.room(for: game, places)
         if Task.isCancelled { return false }
-        note.write(RunningNote(folder: game.folder, shown: false, away: away))
+        let plan = LaunchPlan(game, room: room, steam: GameRepairs.steamNumber(of: game, places), care: Care.keep(places).read(game) ?? Care())
+        began = Date()
+        running = RunningNote(folder: game.folder, shown: false, away: away)
+        remember()
         do {
-            try await engine.start(LaunchPlan(game, room: room, steam: GameRepairs.steamNumber(of: game, places)), limit: choice.limit)
+            try await engine.start(plan, limit: choice.limit)
         } catch {
             return fail(.engine(error.localizedDescription), Self.end(of: engine.log()))
         }
-        await watch(engine, game)
+        await watch(engine)
+        running = nil
         note.clear()
         let end = engine.end
         let log = engine.log()
         details = "Код \(end?.code.map { String($0, radix: 16) } ?? "неизвестен"), кадров: \(engine.frames)\n" + Self.end(of: log)
-        if let failure = Failure.of(code: end?.code, log: log, shown: engine.shown) { return fail(failure, details) }
-        return true
+        let failure = Failure.of(code: end?.code, log: log, shown: engine.shown)
+        let run = Run(end: failure == nil ? .left : .failed, seconds: Date().timeIntervalSince(began), shown: engine.shown)
+        // No setting makes room on the iPhone.
+        if failure != .noSpace { isCured = await engine.care(for: game, after: run, plan, places) }
+        guard let failure else { return true }
+        return fail(failure, details)
     }
 
     /// As much as anybody would read on a phone.
     private static func end(of log: String) -> String { String(log.suffix(8_000)) }
 
-    private func watch(_ engine: any Engine, _ game: Game) async {
-        let started = Date()
+    private func watch(_ engine: any Engine) async {
         var counted: (frames: UInt64, at: Date)?
         while engine.end == nil, !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(phase == .playing ? 1000 : 100))
@@ -117,12 +128,13 @@ final class Session {
             if phase != .playing {
                 if engine.shown {
                     phase = .playing
-                    note.write(RunningNote(folder: game.folder, shown: true, away: away))
+                    remember()
                     freezeIfNeeded()
-                } else if now.timeIntervalSince(started) > 60, phase != .starting(slow: true) {
+                } else if now.timeIntervalSince(began) > 60, phase != .starting(slow: true) {
                     phase = .starting(slow: true)
                 }
             }
+            if let running, now.timeIntervalSince(began) > running.seconds + 30 { remember() }
             // The time of a pause must not count.
             if let counted, choice.numbers, !frozen {
                 let rate = Double(frames &- counted.frames) / now.timeIntervalSince(counted.at)
@@ -132,7 +144,16 @@ final class Session {
         }
     }
 
+    /// Writes down how it goes, in case that the app is closed together with the game.
+    private func remember(left: Bool = false) {
+        guard var note = running else { return }
+        (note.shown, note.away, note.left, note.seconds) = (phase == .playing, away, left, Date().timeIntervalSince(began))
+        running = note
+        self.note.write(note)
+    }
+
     private func fail(_ failure: Failure, _ text: String = "") -> Bool {
+        running = nil
         note.clear()
         controls.release()
         (menu, editor, numbers, details) = (false, nil, "", text)
@@ -157,7 +178,7 @@ final class Session {
 
     /// The game cannot be ended without the app.
     func quit() -> Never {
-        note.clear()
+        remember(left: true)
         exit(0)
     }
 
@@ -203,7 +224,7 @@ final class Session {
         // The player may not come back.
         if away && editor != nil { savePads() }
         if case .game(let engine) = place { engine.setAway(away) }
-        if let game, phase == .playing, !isYard { note.write(RunningNote(folder: game.folder, shown: true, away: away)) }
+        if phase == .playing { remember() }
         freezeIfNeeded()
     }
 

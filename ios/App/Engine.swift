@@ -61,6 +61,20 @@ protocol Engine: AnyObject {
     func setLimit(_ limit: Int)
     /// The end of the technical log.
     func log() -> String
+    /// What the whole log tells about a game that has ended so; `lastTime` is before the app was opened.
+    func signs(of game: Game, after end: Run.End, lastTime: Bool) async -> Signs
+}
+
+extension Engine {
+    /// A game learns from how it went. True if its next start will be another one.
+    func care(for game: Game, after run: Run, _ plan: LaunchPlan, lastTime: Bool = false, _ places: Places) async -> Bool {
+        let store = Care.keep(places)
+        var care = store.read(game) ?? Care()
+        guard run.isBad || care.trial != nil else { return false }
+        care.learn(run, await signs(of: game, after: run.end, lastTime: lastTime), plan)
+        try? store.write(care, game)
+        return care.trial != nil
+    }
 }
 
 @MainActor
