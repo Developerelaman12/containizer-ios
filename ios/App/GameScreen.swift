@@ -119,7 +119,7 @@ private struct StartSteps: View {
                 KeyButtons(makes: engine.makesKeys, make: { making = true }, choose: { choosing = true })
             }
             step(2, "VPN", done: state == .noAnswer, "Включите Clash Mi или LocalDevVPN. Он нужен, чтобы iPhone мог обратиться сам к себе, в интернет он не ходит.") { EmptyView() }
-            step(3, "Мобильный интернет", done: false, "Выключите его на минуту. Игра запустится сама, и его можно будет включить обратно.") { EmptyView() }
+            step(3, "Мобильный интернет", done: false, "Выключите его на минуту. Игра запустится сама, и его можно будет включить обратно. С Wi-Fi выключать не нужно, только вверху экрана должен быть его значок. Если вместо него там LTE или 5G, выключите в настройках сотовой связи «Помощь Wi-Fi».") { EmptyView() }
             Button("Назад", action: close).buttonStyle(Pill(filled: false, tint: .white)).padding(.top, 4)
         }
         .frame(width: 560, alignment: .leading)
