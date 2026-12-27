@@ -163,11 +163,7 @@ private final class IntroMovie {
         } else {
             sky(context, t, night)
             threads(context, t)
-            let fast = t < Self.fold + 0.1 ? 9 : t < Self.fold + 0.25 ? 5 : t > Self.slide && t < Self.slid + 0.1 ? 5 : 1
-            blurred(context, t, fast) { layer, t in
-                self.name(layer, t, night)
-                self.icon(layer, t, night)
-            }
+            icon(context, t, night, t < Self.fold + 0.1 ? 9 : t < Self.fold + 0.25 || t > Self.slide && t < Self.slid + 0.1 ? 5 : 1)
         }
     }
 
@@ -177,11 +173,21 @@ private final class IntroMovie {
         context.drawLayer { sum in
             sum.blendMode = .plusLighter
             sum.opacity = 1 / Double(count)
-            for index in 0..<count {
-                sum.drawLayer { draw($0, t + (Double(index) / Double(count) - 0.5) * 0.011) }
-            }
+            for index in 0..<count { sum.drawLayer { draw($0, moment(t, index, count)) } }
         }
     }
+
+    /// The same for a thing of one piece. It is much faster, because no moment needs a layer of its own.
+    private func smeared(_ context: GraphicsContext, _ t: Double, _ count: Int, _ draw: (GraphicsContext, Double) -> Void) {
+        guard count > 1 else { return draw(context, t) }
+        context.drawLayer { sum in
+            sum.blendMode = .plusLighter
+            sum.opacity = 1 / Double(count)
+            for index in 0..<count { draw(sum, moment(t, index, count)) }
+        }
+    }
+
+    private func moment(_ t: Double, _ index: Int, _ count: Int) -> Double { t + (Double(index) / Double(count) - 0.5) * 0.011 }
 
     private func glow(_ context: GraphicsContext, _ at: CGPoint, _ radius: Double, _ tint: Tint, _ alpha: Double) {
         guard alpha > 0 else { return }
@@ -450,29 +456,62 @@ private final class IntroMovie {
         }
     }
 
-    /// The dark room, which folds into the icon.
-    private func icon(_ context: GraphicsContext, _ t: Double, _ night: Bool) {
+    /// Where the dark room is on its way into the icon.
+    private struct Frame {
+        let way, folded, beat: Double
+        let box: CGRect
+        let corner: Double
+        var middle: CGPoint { CGPoint(x: box.midX, y: box.midY) }
+        var path: Path { Path(roundedRect: box, cornerRadius: corner, style: .continuous) }
+    }
+
+    private func frame(_ t: Double) -> Frame {
         let way = part(t, Self.fold, Self.folded), folded = way < 1 ? braking(1.05 * way) : 1
         // It swings a little after the fall.
         let swing = part(t, Self.fold + 0.14, Self.fold + 0.62)
         let beat = 1 - 0.13 * sin(2 * .pi * swing) * pow(1 - swing, 1.2)
         let w = mix(size.width * 1.02, tile, folded) * beat, h = mix(size.height * 1.02, tile, folded) * beat
-        let at = CGPoint(x: iconX(t), y: middle.y)
-        let corner = tile * 0.23 * beat * min(1, 1.3 * folded)
-        for step in 1...6 {
-            let grow = Double(step) * 8.6
-            let shadow = CGRect(x: at.x - w / 2 - 0.4 * grow, y: at.y - h / 2 - 0.2 * grow + 9.4, width: w + 0.8 * grow, height: h + 0.9 * grow)
-            let dark = night ? Tint.black.color(0.06) : Tint(0x06343F).color(0.035)
-            context.fill(Path(roundedRect: shadow, cornerRadius: corner + 0.4 * grow, style: .continuous), with: .color(dark))
+        let box = CGRect(x: iconX(t) - w / 2, y: middle.y - h / 2, width: w, height: h)
+        return Frame(way: way, folded: folded, beat: beat, box: box, corner: tile * 0.23 * beat * min(1, 1.3 * folded))
+    }
+
+    /// The dark room, which folds into the icon, and the name behind it. `count` is the number of moments in one picture.
+    private func icon(_ context: GraphicsContext, _ t: Double, _ night: Bool, _ count: Int) {
+        let now = frame(t), box = now.box
+        // While the room still fills the screen, its shadow is hardly seen.
+        if t > Self.fold + 0.05 {
+            for step in 1...6 {
+                let grow = Double(step) * 8.6
+                let shadow = CGRect(x: box.minX - 0.4 * grow, y: box.minY - 0.2 * grow + 9.4, width: box.width + 0.8 * grow, height: box.height + 0.9 * grow)
+                let dark = night ? Tint.black.color(0.06) : Tint(0x06343F).color(0.035)
+                context.fill(Path(roundedRect: shadow, cornerRadius: now.corner + 0.4 * grow, style: .continuous), with: .color(dark))
+            }
         }
-
-        let box = Path(roundedRect: CGRect(x: at.x - w / 2, y: at.y - h / 2, width: w, height: h), cornerRadius: corner, style: .continuous)
+        smeared(context, t, count) { self.name($0, $1, night) }
+        smeared(context, t, count) { layer, t in
+            let frame = self.frame(t)
+            layer.fill(frame.path, with: .color(Tint.room.to(.black, frame.way).color()))
+        }
+        // A mean of many moments is not exact in such dark colors. This part of the room is dark in all of them.
+        if t < Self.slide { context.fill(frame(t + 0.006).path, with: .color(Tint.room.to(.black, now.way).color())) }
         var inside = context
-        inside.clip(to: box)
-        inside.fill(box, with: .color(Tint.room.to(.black, way).color()))
-        glow(inside, at, size.width * 0.55, .lamp, 0.55 * (1 - way))
+        inside.clip(to: now.path)
+        glow(inside, now.middle, size.width * 0.55, .lamp, 0.55 * (1 - now.way))
+        smeared(context, t, count) { self.mark($0, self.frame($1)) }
 
-        let zoom = mix(drawn, small, folded) * beat
+        let gleam = part(t, Self.shine - 0.25, Self.shine + 0.3)
+        if gleam > 0, gleam < 1 {
+            let x = box.midX + mix(-tile, tile, gleam)
+            let light = Gradient(colors: [.white.opacity(0), .white.opacity(0.42), .white.opacity(0)])
+            let from = CGPoint(x: x - 0.35 * tile, y: box.midY - 0.12 * tile), to = CGPoint(x: x + 0.35 * tile, y: box.midY + 0.12 * tile)
+            inside.fill(now.path, with: .linearGradient(light, startPoint: from, endPoint: to))
+        }
+        // The edge of a black icon in the dark.
+        if night { context.stroke(now.path, with: .color(.white.opacity(0.18 * now.folded)), lineWidth: 2) }
+    }
+
+    /// The logo in the room and in the icon.
+    private func mark(_ context: GraphicsContext, _ frame: Frame) {
         var logo = Path()
         for line in lines {
             // The front is a closed line.
@@ -480,18 +519,10 @@ private final class IntroMovie {
             logo.addLines(closed ? line.points.dropLast() : line.points)
             if closed { logo.closeSubpath() }
         }
-        var place = inside
-        place.translateBy(x: at.x, y: at.y)
+        let zoom = mix(drawn, small, frame.folded) * frame.beat
+        var place = context
+        place.translateBy(x: frame.middle.x, y: frame.middle.y)
         place.scaleBy(x: zoom, y: zoom)
-        place.stroke(logo, with: shading(.zero, 1, 1, folded), style: StrokeStyle(lineWidth: mix(17, 24, folded), lineCap: .square, lineJoin: .miter))
-
-        let gleam = part(t, Self.shine - 0.25, Self.shine + 0.3)
-        if gleam > 0, gleam < 1 {
-            let x = at.x + mix(-tile, tile, gleam)
-            let light = Gradient(colors: [.white.opacity(0), .white.opacity(0.42), .white.opacity(0)])
-            let from = CGPoint(x: x - 0.35 * tile, y: at.y - 0.12 * tile), to = CGPoint(x: x + 0.35 * tile, y: at.y + 0.12 * tile)
-            inside.fill(box, with: .linearGradient(light, startPoint: from, endPoint: to))
-        }
-        if night { context.stroke(box, with: .color(.white.opacity(0.18 * folded)), lineWidth: 2) }
+        place.stroke(logo, with: shading(.zero, 1, 1, frame.folded), style: StrokeStyle(lineWidth: mix(17, 24, frame.folded), lineCap: .square, lineJoin: .miter))
     }
 }
