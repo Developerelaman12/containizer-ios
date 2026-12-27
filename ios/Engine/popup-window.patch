@@ -1,0 +1,82 @@
+--- a/app/Madeira/Winios/Winios.m
++++ b/app/Madeira/Winios/Winios.m
+@@ -498,6 +498,7 @@ int winios_swapchain_take(int slot1, int kind, unsigned *seq) {
+ extern void winios_drv_note_picture(void *moved);   /* driver_ios.c */
+ extern void *winios_drv_top_window(void *hwnd);
+ extern void *winios_drv_outer_window(void *hwnd);
++extern int winios_drv_is_popup(void *hwnd);
+ 
+ /* IOSDisplayShim.m, on the Wine thread that creates the swapchain. */
+ void winios_note_swapchain_hwnd(void *hwnd) {
+@@ -1192,7 +1193,8 @@ static NSMutableDictionary<NSNumber *, NSValue *> *g_client_rects;      /* hwnd
+  * into it. JR's draws its menus with Direct3D 11 in the window of the game and its 3D scenes with Direct3D 9 in a child
+  * of that window, twice as wide and as high as the parent. Windows shows the corner that fits into the parent. Here the
+  * whole child was squeezed into the screen, and the two pictures took turns. A child like that now gets a layer of its
+- * own. It lies on the layer of the game where Windows would show it and ends at its edges. */
++ * own. It lies on the layer of the game where Windows would show it and ends at its edges.
++ * 2026-12-27: so do the hints and lists of Unreal, which are windows of their own over the window of the game. */
+ @interface ContainizerInnerLayer : CAMetalLayer
+ @property (nonatomic, copy) NSNumber *outer;   /* the window that it lies in */
+ @end
+@@ -2305,11 +2307,15 @@ void winios_place_inner_layers(void) {
+ CAMetalLayer *winios_inner_layer_for_hwnd(void *hwnd) {
+     void *outer = winios_drv_outer_window(hwnd);
+     if (!outer) return nil;
++    BOOL popup = winios_drv_is_popup(hwnd) != 0;
+     __block ContainizerInnerLayer *result = nil;
+     void (^make)(void) = ^{
+         NSNumber *key = @((uintptr_t)hwnd);
+         CAMetalLayer *game = madeira_display_layer();
+         CGSize size = g_client_rects[key].CGRectValue.size;
++        /* Unreal shows a hint after it has made the swapchain. Until then it is empty, but a layer must not be;
++         * Direct3D 11 sets the size of the layer itself. */
++        if (popup) size = CGSizeMake(MAX(size.width, 1), MAX(size.height, 1));
+         if (!game || size.width < 1 || size.height < 1) return;
+         ContainizerInnerLayer *ml = g_inner_layers[key];
+         [CATransaction begin];
+--- a/build/win32u-unix/driver_ios.c
++++ b/build/win32u-unix/driver_ios.c
+@@ -1659,17 +1659,33 @@ static void winios_drv_refresh_children( HWND hwnd, BOOL geometry )
+     free( children );
+ }
+ 
++/* Containizer 2026-12-27: a hint or a list that drops down, as Unreal makes them: a window without a frame that the
++ * taskbar does not know. */
++int winios_drv_is_popup( HWND hwnd )
++{
++    return (get_window_long( hwnd, GWL_STYLE ) & (WS_POPUP | WS_CHILD | WS_CAPTION)) == WS_POPUP &&
++           (get_window_long( hwnd, GWL_EXSTYLE ) & (WS_EX_TOOLWINDOW | WS_EX_APPWINDOW)) == WS_EX_TOOLWINDOW;
++}
++
+ /* Containizer 2026-12-26: a game can draw in its window and, with another swapchain, in a child of it (Winios.m,
+- * ContainizerInnerLayer). The window that such a child lies in, 0 for any other window. */
++ * ContainizerInnerLayer). The window that such a child lies in, 0 for any other window. A popup lies in the window that
++ * its program shows. */
+ HWND winios_drv_outer_window( HWND hwnd )
+ {
+     HWND other, outer = 0;
++    DWORD process, owner;
+     int i;
+ 
+     if (!winios_swapchain_hwnd_at) return 0;
+     for (i = 0; i < IOS_TINY_SLOTS; i++)
+         if ((other = winios_swapchain_hwnd_at( i )) && is_child( other, hwnd ) && (!outer || is_child( other, outer )))
+             outer = other;
++    if (outer || !winios_drv_is_popup( hwnd ) || !get_window_thread( hwnd, &process )) return outer;
++    for (i = 0; i < IOS_TINY_SLOTS; i++)
++        if ((other = winios_swapchain_hwnd_at( i )) && other != hwnd && !winios_drv_is_popup( other ) &&
++            is_window_visible( other ) && get_window_thread( other, &owner ) && owner == process &&
++            (!outer || other == NtUserGetForegroundWindow()))
++            outer = other;
+     return outer;
+ }
+ 
+@@ -1691,7 +1707,7 @@ void winios_drv_note_picture( HWND moved )
+         if (!winios_drv_screen_rects( hwnd, NULL, &rects )) continue;
+         winios_window_geometry( hwnd, v->left, v->top, v->right - v->left, v->bottom - v->top,
+                                 c->left, c->top, c->right - c->left, c->bottom - c->top );
+-        if (winios_window_visibility && winios_drv_outer_window( hwnd ))
++        if (winios_window_visibility && (winios_drv_is_popup( hwnd ) || winios_drv_outer_window( hwnd )))
+             winios_window_visibility( hwnd, is_window_visible( hwnd ) );
+     }
+ }
