@@ -1,0 +1,55 @@
+--- a/wine/dlls/win32u/rawinput.c
++++ b/wine/dlls/win32u/rawinput.c
+@@ -187,13 +187,22 @@
+                               FILE_SHARE_READ | FILE_SHARE_WRITE, FILE_SYNCHRONOUS_IO_NONALERT )))
+     {
+         WARN( "Failed to open device file %s, status %#x.\n", debugstr_w(path), status );
+-        return NULL;
++        if (type == RIM_TYPEHID) return NULL;
++        /* Containizer 2026-12-27: no driver runs here, so nothing can be opened, and a program saw neither a mouse nor a
++         * keyboard. An Unreal game does not even ask where the pointer is then, and its doors and pictures cannot be
++         * clicked. Both are there: the app sends their input under these handles. */
++        file = 0;
+     }
+ 
+     path[1] = '\\';
+ 
+-    status = NtDeviceIoControlFile( file, NULL, NULL, NULL, &io, IOCTL_HID_GET_WINE_RAWINPUT_HANDLE,
+-                                    NULL, 0, &handle, sizeof(handle) );
++    if (!file)
++    {
++        handle = HandleToULong( type == RIM_TYPEMOUSE ? WINE_MOUSE_HANDLE : WINE_KEYBOARD_HANDLE );
++        status = STATUS_SUCCESS;
++    }
++    else status = NtDeviceIoControlFile( file, NULL, NULL, NULL, &io, IOCTL_HID_GET_WINE_RAWINPUT_HANDLE,
++                                         NULL, 0, &handle, sizeof(handle) );
+     if (status)
+     {
+         ERR( "Failed to get raw input handle, status %#x.\n", status );
+@@ -288,7 +297,7 @@
+ 
+ fail:
+     free( preparsed );
+-    NtClose( file );
++    if (file) NtClose( file );
+     return NULL;
+ }
+ 
+@@ -389,7 +398,7 @@
+     LIST_FOR_EACH_ENTRY_SAFE( device, next, &rawinput_state()->devices, struct device, entry )
+     {
+         list_remove( &device->entry );
+-        NtClose( device->file );
++        if (device->file) NtClose( device->file );
+         free( device->data );
+         free( device );
+     }
+@@ -674,7 +683,7 @@
+             if (msg->wParam == GIDC_REMOVAL)
+             {
+                 list_remove( &device->entry );
+-                NtClose( device->file );
++                if (device->file) NtClose( device->file );
+                 free( device->data );
+                 free( device );
+             }
