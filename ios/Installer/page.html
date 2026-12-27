@@ -1,0 +1,219 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Containizer</title><style>
+:root{color-scheme:dark;--pink:#ff6bb0;--cyan:#1fe3ff;--quiet:#cbbcdc}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;padding:max(28px,env(safe-area-inset-top)) 20px 40px;background:radial-gradient(120% 70% at 50% 0,#3a1470,#10052f 70%) fixed;color:#fff;font:17px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:520px;margin:auto;display:grid;gap:16px}
+h1{margin:0;font-size:29px;line-height:1.15}h2{margin:0;font-size:20px;line-height:1.25}p,ol{margin:0}ol{padding-left:22px;display:grid;gap:7px}
+.soft{color:var(--quiet);font-size:15px}
+section{display:grid;gap:12px;padding:18px;border-radius:20px;background:#ffffff12}
+button{min-height:54px;padding:10px 18px;border:0;border-radius:16px;background:var(--pink);color:#1b0626;font:inherit;font-weight:700;line-height:1.2}
+button.two{background:#ffffff1f;color:#fff}button:disabled{opacity:.4}
+input{width:100%;min-height:52px;padding:0 14px;border:1px solid #ffffff40;border-radius:14px;background:#0a0320;color:#fff;font:inherit;font-size:17px}
+label{display:grid;gap:6px;font-size:15px;color:var(--quiet)}
+.code{font:700 52px/1.1 ui-monospace,monospace;letter-spacing:.06em;color:var(--cyan)}
+.steps{display:grid;gap:10px;padding:0;list-style:none}.steps li{display:flex;gap:12px;align-items:center;color:var(--quiet)}
+.steps i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #ffffff55}
+.steps .now{color:#fff;font-weight:700}.steps .now i{border-color:var(--pink);border-right-color:#0000;animation:turn 1s linear infinite}
+.steps .done i{border:0;background:var(--cyan)}.steps .done i:after{content:"";display:block;width:6px;height:11px;margin:3px 0 0 8px;border:solid #10052f;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.bar{height:8px;border-radius:4px;background:#ffffff22;overflow:hidden}.bar b{display:block;height:100%;width:0;background:var(--cyan);transition:width .5s}
+details{font-size:14px;color:var(--quiet);overflow-wrap:anywhere}
+@keyframes turn{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.now i{animation:none!important}}
+video{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+</style><main id="page"><h1>Containizer</h1><p>Открываю…</p></main><video muted playsinline webkit-playsinline></video><script>
+const links = {/*links*/};
+const box = document.getElementById("page");
+let state, shown, vpn = false, wish = null, trouble = "", lost = 0, turn = Promise.resolve();
+
+const safe = text => String(text ?? "").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+async function act(action, more = {}) {
+  const reply = await fetch("api/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...more }) });
+  return reply.json();
+}
+const answer = value => act("answer", { id: state.question.id, value }).then(look);
+
+/* The small window over Settings. It shows the code, and iOS lets a-Shell work on behind Settings only while a video is
+   playing in such a window. */
+const film = document.querySelector("video"), sheet = document.createElement("canvas"), pen = sheet.getContext("2d");
+[sheet.width, sheet.height] = [640, 360];
+let floating = false, wanted = 0;
+const paired = () => !state?.pairing && state?.question?.kind !== "pairing";
+function paint() {
+  const code = state?.pairing?.code, said = (size, y, text, color) => { pen.font = `700 ${size}px -apple-system,system-ui,sans-serif`; pen.fillStyle = color; pen.fillText(text, 320, y); };
+  pen.fillStyle = "#10052f"; pen.fillRect(0, 0, 640, 360); pen.textAlign = "center";
+  if (code) { said(34, 90, "Код для siboot", "#cbbcdc"); said(118, 220, digits(code), "#1fe3ff"); }
+  else if (wanted && paired()) { said(48, 150, "Готово", "#1fe3ff"); said(34, 220, "Вернитесь в a‑Shell mini", "#fff"); }
+  else { said(40, 120, "Режим разработчика", "#fff"); said(40, 180, "→ внизу siboot", "#ff6bb0"); said(28, 250, "Здесь появится код", "#cbbcdc"); }
+  // A still picture stops the video.
+  pen.fillStyle = "#ff6bb0"; pen.fillRect((Date.now() / 8) % 640, 340, 60, 6);
+}
+const digits = code => String(code).replace(/^(\d{3})\s*(\d{3})$/, "$1 $2");
+function float() {
+  wanted = Date.now(); paint(); film.play().catch(() => {});
+  try { film.webkitSetPresentationMode ? film.webkitSetPresentationMode("picture-in-picture") : film.requestPictureInPicture?.().catch(() => {}); } catch {}
+}
+function sink() {
+  wanted = 0;
+  try { film.webkitSetPresentationMode ? film.webkitSetPresentationMode("inline") : document.pictureInPictureElement && document.exitPictureInPicture(); } catch {}
+}
+film.srcObject = sheet.captureStream?.(8) ?? null;
+film.addEventListener("webkitpresentationmodechanged", () => { floating = film.webkitPresentationMode === "picture-in-picture"; });
+film.addEventListener("enterpictureinpicture", () => { floating = true; });
+film.addEventListener("leavepictureinpicture", () => { floating = false; });
+setInterval(() => {
+  paint();
+  if (wanted && floating && film.paused) film.play().catch(() => {});
+  if (wanted && paired() && !document.hidden && Date.now() - wanted > 3000) sink();
+}, 250);
+
+/* What siboot says, in the words of a player. The rest is shown as it is. */
+const words = [
+  [/Developer Mode is off/, "Включите режим разработчика: Настройки → Конфиденциальность и безопасность → Режим разработчика. iPhone перезагрузится. Потом нажмите «Установить» на сайте ещё раз."],
+  [/-29004|anisette|refused every client/, "Apple сейчас не пускает установщик. С вашим Apple ID и паролем всё в порядке. Подождите несколько минут и попробуйте ещё раз."],
+  [/turned the sign-in down/, "Apple не узнаёт этот Apple ID. Проверьте адрес почты."],
+  [/rejected the email or password/, "Почта или пароль не подошли. Если они верные, подождите: после многих попыток Apple на время закрывает вход."],
+  [/locked this Apple Account/, "Apple закрыла этот Apple ID для безопасности. Откройте его на iforgot.apple.com и попробуйте снова."],
+  [/could not send a verification code/, "Apple не смогла прислать код. Подождите и попробуйте ещё раз."],
+  [/no internet connection|can't reach Apple|Offline/, "Нет связи с Apple. Проверьте интернет и попробуйте ещё раз."],
+  [/mobile data|needs Wi-Fi|Join Wi-Fi/i, "Первый раз нужен Wi-Fi: без него iPhone не увидит установщик. Подойдёт любой, даже раздача с другого телефона."],
+  [/another app answers it/, "VPN занят другой программой. Закройте SideStore и SideInstaller и попробуйте снова."],
+  [/Loopback|reach this iPhone|lost before installing|stopped answering/, "iPhone не ответил сам себе. Проверьте, что VPN в Clash Mi включён, и попробуйте ещё раз."],
+  [/Nothing was revoked/, "Установка остановлена, старый сертификат на месте."],
+  [/that code|Pairing/i, "Не получилось связаться с iPhone. Попробуйте ещё раз и введите код без спешки."],
+  [/isn't an IPA|download|404/i, "Containizer не загрузился. Проверьте интернет и попробуйте ещё раз."],
+  [/too many|maximum number|limit of 3/i, "С бесплатным Apple ID можно держать только 3 такие программы. Удалите одну и попробуйте снова."],
+];
+const plain = text => (words.find(([sign]) => sign.test(text)) ?? [, "Не получилось. Попробуйте ещё раз."])[1];
+
+const names = [["get", "Загрузка"], ["link", "Связь с iPhone"], ["apple", "Apple ID"], ["sign", "Подпись"], ["put", "Установка"]];
+const part = { network: "link", pair: "link", connect: "link", signin: "apple", download: "apple", sign: "sign", install: "put", finish: "put" };
+function step() {
+  if (!state.run.running) return "get";
+  const now = state.run.steps.find(s => s.state === "active" || s.state === "waiting") ?? state.run.steps.find(s => s.state === "pending");
+  return part[now?.key] ?? "put";
+}
+function list() {
+  const at = names.findIndex(([key]) => key === step());
+  return `<ul class="steps">${names.map(([, name], i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}"><i></i>${name}</li>`).join("")}</ul>`;
+}
+const vpnCard = `<section><h2>Включите VPN</h2><p class="soft">Он нужен, чтобы iPhone мог обратиться сам к себе. Ваш интернет работает как обычно.</p>
+<button data-open="shop" class="two">1. Скачать Clash Mi</button><button data-open="settings" class="two">2. Добавить настройку</button><button data-open="on">3. Включить</button>
+<p class="soft">После каждой кнопки возвращайтесь в a‑Shell mini.</p></section>`;
+
+const asleep = q => /^Airplane Mode is on/.test(q.waiting ?? "");
+function question(q) {
+  const cancel = `<button class="two" data-stop>Отмена</button>`;
+  if (q.kind === "loopback") return vpnCard + cancel;
+  if (q.kind === "pairing") return `<section><h2>Свяжите iPhone с установщиком</h2><ol><li>Нажмите «Начать».</li>
+<li>Откройте Настройки → Конфиденциальность и безопасность → Режим разработчика.</li><li>Внизу коснитесь <b>siboot</b>. Введите пароль iPhone, потом код из маленького окна поверх настроек.</li><li>Вернитесь сюда.</li></ol>
+<p class="soft">Это нужно один раз. Этим же ключом Containizer потом запускает игры.</p>
+<button data-say="true">Начать</button></section>`;
+  if (q.kind === "signin") return `<form><section><h2>Войдите в Apple ID</h2><p class="soft">Он подпишет программу. Пароль уходит только в Apple и нигде не сохраняется.</p>
+<label>Почта или телефон<input name="email" type="email" autocomplete="username" autocapitalize="off" required value="${safe(q.email)}"></label>
+<label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><button>Войти</button>${cancel}</section></form>`;
+  if (q.kind === "code") return `<form><section><h2>Код от Apple</h2><p class="soft">Он пришёл на ваши устройства или в SMS.</p>
+<label>Шесть цифр<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label><button>Дальше</button>
+${q.options.map(option => { const [value, label] = option.split("\t"); return `<button type="button" class="two" data-pick="${safe(value)}">${safe(label.replace(/^Text /, "SMS на ").replace(/^Call /, "Позвонить на ")
+    .replace("Send it to my Apple devices", "Показать на моих устройствах Apple").replace("Send the code again", "Прислать ещё раз"))}</button>`; }).join("")}</section></form>`;
+  if (q.kind === "choice" && /certificate/.test(q.title)) return `<section><h2>Нет места для сертификата</h2><p>У бесплатного Apple ID место только для одного. Если освободить его, программы, которые поставлены с ним, перестанут открываться, пока их не подпишут снова.</p>
+${q.options.map(o => `<button class="two" data-pick="${safe(o)}">${/^Don.t revoke/.test(o) ? "Ничего не трогать" : safe(o.replace(/^Revoke /, "Освободить: ").replace(", until ", ", до "))}</button>`).join("")}</section>`;
+  if (q.kind === "choice") return `<section><h2>${/team/.test(q.title) ? "Чем подписать?" : safe(q.title)}</h2><p class="soft">${/team/.test(q.title) ? "С бесплатной программа работает 7 дней и продлевается сама, с платной год." : safe(q.message)}</p>
+${q.options.map(o => `<button class="two" data-pick="${safe(o)}">${safe(o.replace(/^Free/, "Бесплатная").replace(/^Paid/, "Платная"))}</button>`).join("")}</section>`;
+  const room = /uses (\d+) of your (\d+)/.exec(q.message);
+  if (room) return `<section><h2>Занять место для программы?</h2><p>Apple даёт бесплатному Apple ID 10 мест в неделю. Containizer займёт ${room[1]}, осталось ${room[2]}.</p><button data-say="true">Установить</button>${cancel}</section>`;
+  if (q.stage === "offer") return `<section><h2>Вы на мобильном интернете</h2><p>Можно и так. Пока установщик подключается к iPhone, понадобится авиарежим. Я скажу, когда его включить и когда выключить.</p><button data-say="true">Продолжить</button>${cancel}</section>`;
+  if (/^airplane/.test(q.stage)) return `<section><h2>${q.stage === "airplane_on" ? "Включите" : "Выключите"} авиарежим</h2><ol><li>Проведите вниз от правого верхнего угла экрана.</li>
+<li>Нажмите на самолёт.${q.stage === "airplane_on" ? " Wi-Fi не включайте." : ""}</li><li>Вернитесь сюда. Дальше всё само.</li></ol>${asleep(q) ? `<p>Авиарежим есть, но VPN выключился.</p><button data-open="on">Включить VPN</button>` : ""}${cancel}</section>`;
+  if (q.kind === "connection") return `<section><h2>Подключитесь к Wi-Fi</h2><p>На мобильном интернете iPhone не разрешает установку. Подойдёт любой Wi-Fi, даже раздача с другого телефона.</p>${cancel}</section>`;
+  return `<section><h2>${safe(q.title)}</h2><p>${safe(q.message)}</p>${(q.steps ?? []).length ? `<ol>${q.steps.map(s => `<li>${safe(s)}</li>`).join("")}</ol>` : ""}<button data-say="true">Дальше</button>${cancel}</section>`;
+}
+
+function screen() {
+  const { run, task, pairing } = state, q = state.question;
+  if (run.done) return ["done", `<h1>Containizer установлен</h1><p>Он на главном экране, рядом с другими программами.</p>
+${run.done.trust ? `<section><h2>Если iPhone не даёт его открыть</h2><p>Настройки → Основные → VPN и управление устройством → ваш Apple ID → «Доверять».</p></section>` : ""}<button data-do="quit" class="two">Закрыть установщик</button>`];
+  if (q) return [`q${q.id}${asleep(q)}`, `<h1>Установка</h1>${question(q)}${list()}`];
+  if (pairing) return [`pair${pairing.code}${pairing.left}${floating}`, `<h1>Установка</h1><section>${pairing.code
+    ? `<h2>Введите этот код в настройках</h2><p class="code">${safe(digits(pairing.code))}</p>`
+    : `<h2>${"left" in pairing ? "Код не подошёл, сейчас будет новый" : "Жду вас в настройках"}</h2><p>Настройки → Конфиденциальность и безопасность → Режим разработчика → внизу <b>siboot</b>.</p>`}
+${floating ? "" : `<p class="soft">Без маленького окна с кодом iPhone остановит установщик, как только вы уйдёте в настройки.</p><button data-float>Показать окно с кодом</button>`}<button class="two" data-stop>Отмена</button></section>${list()}`];
+  if (run.running || task?.running || wish) return [`work${step()}`, `<h1>Установка</h1>${list()}<div class="bar"><b></b></div><p class="soft">Не закрывайте a‑Shell mini.</p>`];
+  const wrong = trouble || run.error || task?.error;
+  if (wrong && !/cancelled\.$/.test(wrong)) return [`wrong${wrong}`, `<h1>Не получилось</h1><section><p>${plain(wrong)}</p>
+${/Developer Mode is off/.test(wrong) ? `<button class="two" data-do="devmode_show">Показать его в настройках</button>` : ""}<button data-go>Попробовать ещё раз</button></section><details><summary>Подробности</summary>${safe(wrong)}</details>`];
+  return [`start${vpn}`, `<h1>Containizer</h1><p>Компьютерные игры на вашем iPhone. Установка займёт несколько минут, компьютер не нужен.</p>
+${vpn ? `<ul class="steps"><li class="done"><i></i>VPN включён</li></ul>` : vpnCard}<button data-go ${vpn ? "" : "disabled"}>Установить</button>`];
+}
+
+function draw() {
+  const [key, html] = screen();
+  // What is being typed must stay.
+  if (key !== shown) { box.innerHTML = html; shown = key; scrollTo(0, 0); }
+  const bar = box.querySelector(".bar b"), done = (state.run.running ? state.run : state.task)?.progress;
+  if (bar) { bar.parentNode.hidden = done == null; bar.style.width = `${done ?? 0}%`; }
+}
+
+/* First the file, then the installation. siboot does one thing at a time. An installation that failed does not need the
+   file again: `ours` is what this page has loaded, siboot may still hold an older one. */
+let ours = sessionStorage.getItem("ours");
+async function go() {
+  if (!wish || state.run.running || state.task?.running) return false;
+  if (wish === "got") {
+    if (!state.custom || state.task?.error) return fail(state.task?.error || "download");
+    sessionStorage.setItem("ours", ours = links.ipa);
+  }
+  const have = state.custom && ours === links.ipa;
+  wish = have ? null : "got";
+  const r = await (have ? act("install") : act("custom_link", { url: links.ipa }));
+  return r.ok || fail(r.message);
+}
+function fail(why) { wish = null; trouble = why || "?"; return false; }
+/* Containizer signs itself from now on, so siboot need not keep its 280 MB. */
+async function tidy() {
+  if (!state.run.done || !ours) return;
+  sessionStorage.removeItem("ours"); ours = null;
+  for (const { file } of state.downloads ?? []) if (/^Custom \(app\.containizer/.test(file)) await act("delete_download", { file });
+}
+
+/* One look after the other: each must see what the one before has done. */
+let over = false;
+const look = () => turn = turn.then(() => over || lookOnce());
+const ask = async () => { state = await (await fetch("api/state")).json(); };
+async function lookOnce() {
+  try {
+    await ask();
+    lost = 0;
+    if (await go()) await ask();
+    await tidy();
+    draw();
+  } catch (error) {
+    // iOS has stopped a‑Shell for a moment, or its window is closed.
+    if (++lost === 12) { shown = "lost"; box.innerHTML = "<h1>Установщик не отвечает</h1><p>Закройте a‑Shell mini и нажмите «Установить» на сайте ещё раз.</p>"; }
+  }
+}
+async function lookAtVpn() {
+  if (state && !over && !state.run.running && !state.run.done && !wish && !document.hidden) try { vpn = (await act("check", { now: true })).on === true; } catch {}
+}
+
+box.addEventListener("click", event => {
+  const b = event.target.closest("button"), d = b?.dataset;
+  if (!b) return;
+  if (d.open) act("open_url", { url: links[d.open] });
+  else if ("go" in d) { trouble = ""; wish = "get"; act("dismiss").then(look); }
+  else if ("float" in d) float();
+  else if (d.say) { if (state.question.kind === "pairing") float(); answer(true); }
+  else if (d.pick) answer(d.pick);
+  else if (d.do === "quit") { act("quit"); over = true; box.innerHTML = "<h1>Готово</h1><p>a‑Shell mini можно закрыть. Приятной игры!</p>"; }
+  else if (d.do) act(d.do);
+  else if ("stop" in d) act("cancel").then(look);
+});
+box.addEventListener("submit", event => {
+  event.preventDefault();
+  const typed = Object.fromEntries(new FormData(event.target));
+  answer("code" in typed ? typed.code : typed);
+  event.target.querySelectorAll("input,button").forEach(e => e.disabled = true);
+});
+document.addEventListener("visibilitychange", () => document.hidden ? navigator.sendBeacon("api/hidden") : (look(), lookAtVpn()));
+const again = (job, pause) => job().then(() => setTimeout(again, pause, job, pause));
+again(look, 700).then(() => again(async () => { await lookAtVpn(); if (state && !over) draw(); }, 3000));
+</script></html>
