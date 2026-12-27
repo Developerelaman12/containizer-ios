@@ -103,7 +103,7 @@ final class DemoSigner: Signer {
         while true {
             let answer = await ask(AppleQuestion(way: .device, numbers: [.init(id: 1, text: "+996 ••• ••• •12")], wrong: wrong))
             guard let code = answer.code else { throw AppleTrouble.stopped }
-            if code == "123456" { return Data(#"{"apple_id":"\#(appleId)"}"#.utf8) }
+            if code == "123456" { return Data(#"{"apple_id":"\#(appleId)","team":"\#(team)","token":{"expiry":1}}"#.utf8) }
             wrong = "Wrong code"
         }
     }
