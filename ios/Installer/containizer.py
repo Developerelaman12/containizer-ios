@@ -39,7 +39,8 @@ def page(ipa):
     """The page with its links in it."""
     links = {
         "ipa": ipa,
-        "shop": "https://apps.apple.com/app/id6744321968",
+        # From a-Shell the https address did not open the App Store on a real iPhone.
+        "shop": "itms-apps://apps.apple.com/app/id6744321968",
         "settings": "clashmi://install-config?" + urllib.parse.urlencode({"name": "Containizer", "url": OURS}),
         "on": "clashmi://connect",
     }
@@ -95,7 +96,7 @@ def main():
 
     ready = page(ipa)
     web.page = lambda: ready
-    web.OPENABLE += ("clashmi://",)
+    web.OPENABLE += ("clashmi://", "itms-apps://")
     siboot.say = siboot.lines = say
     siboot.first_start = lambda: None
     share_key(app, handoff, install, flow, line)
