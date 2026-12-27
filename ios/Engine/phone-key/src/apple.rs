@@ -314,6 +314,19 @@ mod tests {
         assert!(matches!(explain(&other.into()), Trouble::Other(words) if words.contains("strange")));
     }
 
+    /// Made by Installer/containizer.py, see Tests/installer/check.py.
+    #[test]
+    fn the_sign_in_of_the_installer_is_understood() {
+        let account: Account = serde_json::from_str(include_str!("../../../Tests/installer/sign-in.json")).unwrap();
+        assert_eq!((account.team.as_str(), account.token.expiry), ("TEAM123456", 1_800_000_000_000));
+        let computer = Machine::from(&account.machine).retrieve_data(ANISETTE_STATE_KEY).unwrap().unwrap();
+        // The names in the library's AnisetteState, which nobody else may see.
+        let computer: plist::Dictionary = plist::from_bytes(&computer).unwrap();
+        let data = |name: &str| computer.get(name).and_then(plist::Value::as_data).unwrap();
+        assert_eq!(data("keychain_identifier"), (0..16).collect::<Vec<u8>>());
+        assert_eq!(data("adi_pb"), b"made up");
+    }
+
     #[test]
     fn the_same_computer_comes_back() {
         assert_eq!(Machine::from("made up").text(), "made up");
