@@ -74,6 +74,12 @@
 		<string>audio</string>
 	</array>
 
+	<!-- Whether the VPN for the start of a game is there already -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>clashmi</string>
+	</array>
+
 	<!-- An archive with a game can be sent here from Safari and the Files app -->
 	<key>CFBundleDocumentTypes</key>
 	<array>

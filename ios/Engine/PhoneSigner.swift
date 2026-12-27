@@ -45,7 +45,7 @@ final class PhoneSigner: Signer {
             key.withUnsafeBytes { key in
                 permission.withUnsafeBytes { new in
                     phone_install_profile(
-                        key.bindMemory(to: UInt8.self).baseAddress!, key.count, LoopbackProbe.address, port,
+                        key.bindMemory(to: UInt8.self).baseAddress!, key.count, Loopback.address, port,
                         new.bindMemory(to: UInt8.self).baseAddress!, new.count, context, done, failed)
                 }
             }

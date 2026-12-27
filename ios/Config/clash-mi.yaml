@@ -1,0 +1,18 @@
+# Settings of Clash Mi for Containizer. What an iPhone sends to 10.7.0.1 comes back to it, because games need that at the start.
+# There is no server: everything else goes straight to the internet.
+mode: rule
+tun:
+  enable: true
+  loopback-address:
+    - 10.7.0.1
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  nameserver:
+    - 1.1.1.1
+    - 8.8.8.8
+proxies:
+  - name: Straight
+    type: direct
+rules:
+  - MATCH,DIRECT

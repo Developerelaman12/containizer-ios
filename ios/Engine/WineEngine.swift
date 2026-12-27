@@ -64,7 +64,8 @@ final class WineEngine: Engine {
     func connection() async -> Connection {
         if StikJITHelper.ready { return .ready }
         guard PairingStore.hasKey else { return .noKey }
-        guard LoopbackProbe.vpnInterfaceUp else { return .noVpn }
+        // Without a VPN the address may belong to somebody in the network.
+        guard LoopbackProbe.vpnInterfaceUp, await Self.apart({ Loopback.works() }) else { return .noVpn }
         return await Self.apart { LoopbackProbe.check(timeout: 0.4).reachable } ? .ready : .noAnswer
     }
 

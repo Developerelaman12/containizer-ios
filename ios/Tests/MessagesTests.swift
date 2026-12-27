@@ -45,6 +45,25 @@ func messagesTests() {
         check(!PairingKey.isValid(Data("hello".utf8)), "text is taken")
     }
 
+    test("a way back to the iPhone is told from none") {
+        check(Loopback.works("127.0.0.1"), "a door of the same computer is not found")
+        // Nobody has this address, see RFC 5737.
+        let started = Date()
+        check(!Loopback.works("192.0.2.1", within: 0.2), "a way that leads nowhere is taken")
+        check(Date().timeIntervalSince(started) < 1, "it takes too long")
+        check(!Loopback.works("nonsense"), "nonsense is taken")
+    }
+    test("the VPN is set up once") {
+        check(ClashMi.next(installed: false, worked: true) == .download, "it is switched on though it is not there")
+        check(ClashMi.next(installed: true, worked: false) == .settings, "it is switched on without settings")
+        check(ClashMi.next(installed: true, worked: true) == .on, "it is set up again")
+        let link = URLComponents(url: ClashMi.settings, resolvingAgainstBaseURL: false)
+        let file = link?.queryItems?.first { $0.name == "url" }?.value ?? ""
+        check(file.hasSuffix("/ios/Config/clash-mi.yaml"), "\(file) is not the file of the settings")
+        let settings = try String(contentsOfFile: "Config/clash-mi.yaml", encoding: .utf8)
+        check(settings.contains("- \(Loopback.address)\n"), "the settings are for another address")
+    }
+
     test("troubles of the start are explained") {
         func says(_ error: String, _ word: String, line: Int = #line) {
             check(StartTrouble.advice(error).contains(word), "\(error) gives \(StartTrouble.advice(error))", line: line)

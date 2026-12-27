@@ -80,6 +80,7 @@ final class Session {
         while true {
             let state = await engine.connection()
             if Task.isCancelled { return false }
+            if state == .noAnswer || state == .ready { UserDefaults.standard.set(true, forKey: VpnStep.worked) }
             if state == .ready { break }
             phase = .steps(state)
             try? await Task.sleep(for: .seconds(1))
