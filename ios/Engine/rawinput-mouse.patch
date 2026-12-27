@@ -19,7 +19,7 @@
 +    if (!file)
 +    {
 +        handle = HandleToULong( type == RIM_TYPEMOUSE ? WINE_MOUSE_HANDLE : WINE_KEYBOARD_HANDLE );
-+        status = STATUS_SUCCESS;
++        status = 0;
 +    }
 +    else status = NtDeviceIoControlFile( file, NULL, NULL, NULL, &io, IOCTL_HID_GET_WINE_RAWINPUT_HANDLE,
 +                                         NULL, 0, &handle, sizeof(handle) );
