@@ -78,7 +78,7 @@ struct MainScreen: View {
                 .task(id: message) {
                     // This one waits for a touch: tomorrow it would be too late.
                     guard message != model.renewal.warning else { return }
-                    try? await Task.sleep(for: .seconds(5))
+                    try? await Task.sleep(for: .seconds(Double(ProcessInfo.processInfo.environment["MESSAGE"] ?? "") ?? 5))
                     if !Task.isCancelled { model.message = nil }
                 }
         }

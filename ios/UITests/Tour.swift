@@ -81,7 +81,8 @@ final class Tour: XCTestCase {
     /// An archive comes from another app, and the game in it goes to the shelf.
     @MainActor
     func testArchive() throws {
-        open(["STEP": "0", "NIGHT": "0", "ARCHIVE": "Inbox/polar.zip"])
+        // The first start in a new simulator takes longer than a message stays.
+        open(["STEP": "0", "NIGHT": "0", "ARCHIVE": "Inbox/polar.zip", "MESSAGE": "300"])
         pictures = 40
         app.tap()
         try see("Готово. Сам архив", "game from an archive")
