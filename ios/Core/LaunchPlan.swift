@@ -69,8 +69,12 @@ struct LaunchPlan: Equatable {
         // Such a program copies memory with floating numbers, which must not be rounded then.
         if game.report.delphi { environment["FEX_X87REDUCEDPRECISION"] = "0" }
         switch game.report.engine {
-        // The garbage collector of such a game stops all threads and reads their stacks: they must really stand still.
-        case .unityIl2cpp: environment["MADEIRA_REAL_SUSPEND"] = "1"
+        // The garbage collector of such a game stops all threads and looks for objects in their registers and stacks.
+        // So they must really stand still, but not in the middle of the translator's own work, and the engine must read
+        // their registers anew each time: usually it reads them once and repeats that. What the collector does not find
+        // it throws away, and the game ends itself a little later. That was MiSide in every third start.
+        case .unityIl2cpp:
+            for name in ["REAL_SUSPEND", "SUSPEND_LOCK_SAFE", "CTX_REFRESH_64", "GETCTX_X18"] { environment["MADEIRA_" + name] = "1" }
         // Its starter looks for the C++ libraries of Microsoft, which Wine has, and leaves if they are not announced.
         case .unreal:
             environment["MADEIRA_VCRT_ARM64_KEY"] = "1"

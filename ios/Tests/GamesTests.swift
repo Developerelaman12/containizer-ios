@@ -158,12 +158,15 @@ func gamesTests() {
         equal(plan.environment["MADEIRA_WORKDIR"], "C:\\Games\\My Game\\bin")
         equal(plan.environment["MADEIRA_LAUNCH_32BIT"], nil)
         equal(plan.environment["MADEIRA_WOW_KEEP_ALERT"], nil)
-        equal(plan.environment["MADEIRA_REAL_SUSPEND"], nil)
         equal(plan.environment["FEX_X87REDUCEDPRECISION"], nil)
         equal(plan.settings, [:])
         var unity = game
         unity.report.engine = .unityIl2cpp
-        equal(LaunchPlan(unity).environment["MADEIRA_REAL_SUSPEND"], "1")
+        // Only together: without the last one the collector is told a wrong stack, and then it never runs by itself again.
+        for name in ["MADEIRA_REAL_SUSPEND", "MADEIRA_SUSPEND_LOCK_SAFE", "MADEIRA_CTX_REFRESH_64", "MADEIRA_GETCTX_X18"] {
+            equal(plan.environment[name], nil)
+            equal(LaunchPlan(unity).environment[name], "1")
+        }
         var old = game
         old.report.architecture = .x86
         old.report.delphi = true
