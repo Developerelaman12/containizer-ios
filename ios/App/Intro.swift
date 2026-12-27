@@ -29,7 +29,7 @@ struct Intro: View {
 @MainActor
 private final class MovieClock {
     /// The first moment is black, like the launch screen, which iOS is still taking away.
-    private var time = -0.3
+    private var time = IntroMovie.start
     private var last: Date?
 
     /// Asked again for the same date, it gives the same time.
@@ -62,7 +62,7 @@ private final class IntroMovie {
     static let shared = IntroMovie()
 
     // Moments of the movie, in seconds.
-    static let rise = 0.34, solid = 1.18, turn = 1.28, fold = 2.14, folded = 2.6, slide = 2.62, slid = 3.15, shine = 3.2, hold = 3.9, end = 4.25
+    static let start = -0.3, rise = 0.34, solid = 1.18, turn = 1.28, fold = 2.14, folded = 2.6, slide = 2.62, slid = 3.15, shine = 3.2, hold = 3.9, end = 4.25
 
     /// How far `t` is between two moments, from 0 to 1.
     nonisolated static func part(_ t: Double, _ from: Double, _ to: Double) -> Double { max(0, min((t - from) / (to - from), 1)) }
@@ -153,6 +153,21 @@ private final class IntroMovie {
         guard scale > 0 else { return }
         context.scaleBy(x: scale, y: scale)
         size = CGSize(width: real.width / scale, height: real.height / scale)
+        if t < 0 { rehearse(context, t, night) } else { scene(context, t, night) }
+    }
+
+    /// The phone needs long for everything that it draws for the first time. Later moments are drawn under the black of
+    /// the beginning, so that the movie does not stand still when it comes to them.
+    private func rehearse(_ context: GraphicsContext, _ t: Double, _ night: Bool) {
+        let later = [Self.fold - 0.4, Self.fold + 0.03, Self.fold + 0.2, Self.slide + 0.25, Self.shine + 0.1]
+        let index = Int(part(t, Self.start, 0) * Double(later.count))
+        scene(context, later[min(index, later.count - 1)], night)
+        // Two halves: what lies under one black that fills the screen need not be drawn at all.
+        let half = size.width / 2
+        for x in [0, half - 1] { context.fill(Path(CGRect(x: x, y: 0, width: half + 1, height: size.height)), with: .color(Tint.black.color())) }
+    }
+
+    private func scene(_ context: GraphicsContext, _ t: Double, _ night: Bool) {
         if t < Self.fold {
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Tint.black.to(.room, part(t, 0, 0.3)).color()))
             glow(context, middle, size.width * 0.55, .lamp, 0.55 * part(t, 0.1, 1))
