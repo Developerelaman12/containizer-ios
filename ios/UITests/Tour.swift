@@ -51,6 +51,8 @@ final class Tour: XCTestCase {
         try see("Включите Wi-Fi", "key")
         // It is read out digit by digit.
         try see("2 0 4 8 1 6", "code")
+        try see("Ключ готов", "made")
+        try tap("Готово")
         try see("Включите Clash Mi", "step 2")
         try see("Выключите его на минуту", "step 3")
         try see("Запускаю", "start")

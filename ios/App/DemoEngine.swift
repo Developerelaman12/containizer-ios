@@ -53,7 +53,11 @@ final class DemoEngine: Engine {
         }
     }
 
-    func stopMakingKey() { making?.cancel() }
+    func stopMakingKey() {
+        making?.cancel()
+        // The other steps wait until the player has seen that the key is there.
+        if hasKey { asked = step }
+    }
 
     func start(_ plan: LaunchPlan, limit: Int) async throws {
         used = true
