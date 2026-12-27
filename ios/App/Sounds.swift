@@ -10,12 +10,14 @@ final class Sounds: @unchecked Sendable {
         case next = "sound-next.wav"
         /// A game is started.
         case play = "sound-play.wav"
+        case opening = "sound-opening.m4a"
 
         fileprivate var volume: Float {
             switch self {
             case .night: return 0.22
             case .next: return 0.7
             case .play: return 1
+            case .opening: return 0.8
             }
         }
     }
@@ -23,6 +25,7 @@ final class Sounds: @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.containizer.sounds", qos: .userInitiated)
     private var short: [AVAudioPlayer] = []
     private var night: AVAudioPlayer?
+    private var opening: AVAudioPlayer?
     private var music = false
 
     func play(_ sound: Sound) {
@@ -33,6 +36,32 @@ final class Sounds: @unchecked Sendable {
             guard let player = player(sound, sound.volume) else { return }
             short.append(player)
             player.play()
+        }
+    }
+
+    /// The first sound of the app needs a moment, so it gets ready before the opening moves.
+    func prepareOpening() {
+        queue.async { [self] in
+            take()
+            opening = player(.opening, Sound.opening.volume)
+            opening?.prepareToPlay()
+        }
+    }
+
+    /// The pictures do not wait for the sound. If it is late, it leaves out what they have already shown.
+    func playOpening() {
+        let asked = Date()
+        queue.async { [self] in
+            opening?.currentTime = Date().timeIntervalSince(asked)
+            opening?.play()
+        }
+    }
+
+    /// For a player who skips the opening.
+    func stopOpening() {
+        queue.async { [self] in
+            opening?.setVolume(0, fadeDuration: 0.2)
+            queue.asyncAfter(deadline: .now() + 0.25) { [self] in opening?.stop() }
         }
     }
 

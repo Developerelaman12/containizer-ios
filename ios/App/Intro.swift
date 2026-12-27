@@ -3,6 +3,7 @@ import SwiftUI
 /// The opening: the container from the logo drops in, spins and opens, and the blocks inside build the name.
 /// A tap skips it. With less motion chosen in the settings of iOS it ends at once.
 struct Intro: View {
+    let sounds: Sounds
     let end: () -> Void
     @State private var clock = MovieClock()
     @Environment(\.accessibilityReduceMotion) private var still
@@ -12,11 +13,16 @@ struct Intro: View {
             let time = clock.time(at: timeline.date)
             Canvas(opaque: false) { context, size in IntroMovie.shared.draw(&context, size, time) }
                 .opacity(1 - IntroMovie.part(time, IntroMovie.hold, IntroMovie.end))
+                .onChange(of: !still && time >= 0, initial: true) { _, moves in if moves { sounds.playOpening() } }
                 .onChange(of: still || time >= IntroMovie.end, initial: true) { _, over in if over { end() } }
         }
         .ignoresSafeArea()
         .contentShape(Rectangle())
-        .onTapGesture(perform: end)
+        .onAppear { sounds.prepareOpening() }
+        .onTapGesture {
+            sounds.stopOpening()
+            end()
+        }
         .accessibilityHidden(true)
     }
 }
