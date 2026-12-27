@@ -2,9 +2,11 @@
 
 containizer.py [link to the .ipa]
 """
+import base64
 import hashlib
 import json
 import os
+import plistlib
 import re
 import sys
 import urllib.parse
@@ -49,22 +51,49 @@ def page(ipa):
         return file.read().replace("{/*links*/}", json.dumps(links).replace("<", "\\u003c")).encode()
 
 
-def share_key(app, handoff, install, flow, log):
-    """Containizer needs the same right as the installer: with the key in its folder, the player types one code and not two.
-    Containizer moves it into the Keychain when it starts (PairingStore.takeIn)."""
+def sign_in(gs, account, team):
+    """The sign-in in the form in which Containizer keeps it (Account in Engine/phone-key/src/apple.rs). No password: siboot
+    does not have it any more either."""
+    with gs.anisette_lock:
+        computer = {"keychain_identifier": bytes(gs.anisette.keychain_id), "adi_pb": bytes(gs.anisette.adi_pb or b"")}
+        server = gs.anisette.server
+    if not computer["adi_pb"] or not account.xcode_token or not server.startswith("https://"):
+        raise ValueError("there is nothing to hand over")
+    return json.dumps({
+        "apple_id": account.email, "team": team, "person": account.adsid,
+        "token": {"token": account.xcode_token, "duration": 0, "expiry": int(account.xcode_expiry_ms)},
+        "machine": base64.b64encode(plistlib.dumps(computer)).decode(), "server": server,
+    }).encode()
+
+
+def share(app, handoff, install, flow, log):
+    """Containizer needs the same key and the same sign-in as the installer. With them in its folder the player types the code
+    and the password once and not twice. When Containizer starts it moves both into the Keychain."""
     install_run = app.App.install_run
 
-    def with_key(self, *what):
-        done = install_run(self, *what)
+    def key(self, ours):
+        handoff.write_into(self.device(), handoff.Target("Containizer", "pairingFile.plist"), ours.bundle_id, flow.load_record())
+
+    def account(self, ours):
+        files, whole = handoff._container(self.device(), ours.bundle_id)
         try:
-            ours = max((e for e in install.installed() if e.original_id == "app.containizer"), key=lambda e: e.installed_at)
-            handoff.write_into(self.device(), handoff.Target("Containizer", "pairingFile.plist"), ours.bundle_id, flow.load_record())
-        except Exception as e:
-            # Then Containizer makes one of its own, with a code.
-            log("containizer: the key was not handed over: %s" % e)
+            # Not in Documents, which the Files app shows.
+            if whole:
+                handoff.write_checked(files, "/Library/Application Support/apple-account.json", sign_in(*self.apple(), ours.team))
+        finally:
+            files.close()
+
+    def and_share(self, *what):
+        done = install_run(self, *what)
+        for part in key, account:
+            try:
+                part(self, max((e for e in install.installed() if e.original_id == "app.containizer"), key=lambda e: e.installed_at))
+            except Exception as e:
+                # Then Containizer asks for it itself.
+                log("containizer: %s: not handed over: %s" % (part.__name__, e))
         return done
 
-    app.App.install_run = with_key
+    app.App.install_run = and_share
 
 
 def main():
@@ -99,7 +128,7 @@ def main():
     web.OPENABLE += ("clashmi://", "itms-apps://")
     siboot.say = siboot.lines = say
     siboot.first_start = lambda: None
-    share_key(app, handoff, install, flow, line)
+    share(app, handoff, install, flow, line)
     print("Работает на siboot 2.5.0, автор Frizzle.", flush=True)
     return siboot.main([], False, {})
 

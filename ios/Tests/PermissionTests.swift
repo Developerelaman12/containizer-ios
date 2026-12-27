@@ -23,6 +23,21 @@ func permissionTests() {
         equal(Permission((Data([1, 2, 3]) + envelope(from: -1, to: 6)).dropFirst(3))?.id, "one")
         for bad in [Data(), Data("<?xml".utf8), Data("</plist><?xml".utf8), envelope(from: 0, to: 7, app: "nothing").prefix(200)] { equal(Permission(bad), nil) }
     }
+    test("the sign-in of the installer is taken if it is good for longer") {
+        let file = try! Data(contentsOf: URL(fileURLWithPath: "Tests/installer/sign-in.json"))
+        let new = SignIn(file)!
+        equal(new.apple_id, "me@example.com")
+        func old(_ expiry: String, team: String = "TEAM123456") -> SignIn? {
+            SignIn(Data(#"{"apple_id": "a", "team": "\#(team)", "token": {"token": "t", "expiry": \#(expiry)}}"#.utf8))
+        }
+        equal(new.isBetter(than: nil, team: "TEAM123456"), true)
+        equal(new.isBetter(than: old("1799999999999"), team: "TEAM123456"), true)
+        equal(new.isBetter(than: old("1800000000001"), team: "TEAM123456"), false)
+        // The app is signed by another Apple ID now.
+        equal(new.isBetter(than: old("1800000000001", team: "OLD"), team: "TEAM123456"), true)
+        equal(new.isBetter(than: nil, team: "OTHER"), false)
+        equal(SignIn(Data("{}".utf8)) == nil, true)
+    }
     test("Apple is asked early, but not all the time") {
         func isTime(_ left: Double, tried hours: Double? = nil) -> Bool {
             RenewalNote(of: "one", until: now.addingTimeInterval(left * day), tried: hours.map { now.addingTimeInterval($0 * 3600) }).isTime(now)

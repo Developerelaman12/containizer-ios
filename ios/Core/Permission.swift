@@ -27,6 +27,28 @@ struct Permission: Equatable {
     var isShort: Bool { ends.timeIntervalSince(made) < 8 * 86_400 }
 }
 
+/// What stays after signing in with the Apple ID: a pass, not the password. Made by phone-key/src/apple.rs, or left here by the
+/// installer (Installer/containizer.py), which has just asked the player.
+struct SignIn: Decodable {
+    struct Pass: Decodable { let expiry: UInt64 }
+    let apple_id, team: String
+    let token: Pass
+
+    init?(_ data: Data) {
+        guard let read = try? JSONDecoder().decode(Self.self, from: data) else { return nil }
+        self = read
+    }
+
+    static func left(in places: Places) -> URL { places.support.appendingPathComponent("apple-account.json") }
+
+    /// Another Apple ID than the one that has signed the app could not renew it.
+    func isBetter(than old: SignIn?, team: String) -> Bool {
+        guard self.team == team else { return false }
+        guard let old, old.team == team else { return true }
+        return token.expiry > old.token.expiry
+    }
+}
+
 /// What the app remembers about its permission.
 struct RenewalNote: Codable, Equatable {
     /// The permission inside the app. After a new installation it is another one, and nothing of this counts any more.

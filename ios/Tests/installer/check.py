@@ -4,6 +4,7 @@ check.py <siboot.zip>            compares and says "ok"; siboot is only read, no
 check.py <siboot.zip> serve      a pretend siboot at 127.0.0.1:8931/: /walk/ presses all buttons itself, and what it sends is printed
 """
 import ast
+import contextlib
 import hashlib
 import json
 import os
@@ -11,6 +12,7 @@ import sys
 import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Installer"))
@@ -21,7 +23,8 @@ CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline
 # What containizer.py uses of siboot, with the names of what it is given.
 USED = {"main.main": ["argv", "restarted", "kept"], "main.say": ["text"], "main.lines": ["text", "how"], "main.first_start": [],
         "web.page": [], "app.App.install_run": ["self", "c", "custom"], "app.App.device": ["self"], "install.installed": [],
-        "handoff.write_into": ["session", "target", "bundle_id", "record"], "pairing/flow.load_record": [], "log.line": None}
+        "handoff.write_into": ["session", "target", "bundle_id", "record"], "pairing/flow.load_record": [], "app.App.apple": ["self"],
+        "handoff._container": ["session", "bundle_id"], "handoff.write_checked": ["afc", "path", "data"], "log.line": None}
 # Every question of an installation, in turn: kind, more, what the page must answer.
 QUESTIONS = [
     ("loopback", {}, None), ("pairing", {}, True), ("mobile", {"stage": "offer"}, True), ("mobile", {"stage": "airplane_on"}, None),
@@ -138,6 +141,12 @@ def fits(path):
     assert containizer.russian("\x1b[1msiboot runs in this window.\x1b[0m").startswith("Установщик открыт")
     assert containizer.russian("http://127.0.0.1:1/x/") == "http://127.0.0.1:1/x/" and containizer.russian("Type quit to close it") is None
     assert b"{/*links*/}" not in containizer.page("x") and b"</script><b>" not in containizer.page("</script><b>")
+    # The app reads the same file in its own checks.
+    computer = SimpleNamespace(keychain_id=bytes(range(16)), adi_pb=b"made up", server="https://ani.example.com")
+    account = SimpleNamespace(email="me@example.com", adsid="000123-05-abc", xcode_token="token", xcode_expiry_ms=1800000000000)
+    made = containizer.sign_in(SimpleNamespace(anisette=computer, anisette_lock=contextlib.nullcontext()), account, "TEAM123456")
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sign-in.json"), "rb") as file:
+        assert json.loads(made) == json.load(file), made.decode()
     print("ok")
 
 

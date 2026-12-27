@@ -108,7 +108,7 @@ function question(q) {
 <li>Откройте Настройки → Конфиденциальность и безопасность → Режим разработчика.</li><li>Внизу коснитесь <b>siboot</b>. Введите пароль iPhone, потом код из маленького окна поверх настроек.</li><li>Вернитесь сюда.</li></ol>
 <p class="soft">Это нужно один раз. Этим же ключом Containizer потом запускает игры.</p>
 <button data-say="true">Начать</button></section>`;
-  if (q.kind === "signin") return `<form><section><h2>Войдите в Apple ID</h2><p class="soft">Он подпишет программу. Пароль уходит только в Apple и нигде не сохраняется.</p>
+  if (q.kind === "signin") return `<form><section><h2>Войдите в Apple ID</h2><p class="soft">Он подпишет Containizer, а потом поможет ему продлевать себя каждые 7 дней. Пароль уходит только в Apple и нигде не сохраняется.</p>
 <label>Почта или телефон<input name="email" type="email" autocomplete="username" autocapitalize="off" required value="${safe(q.email)}"></label>
 <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><button>Войти</button>${cancel}</section></form>`;
   if (q.kind === "code") return `<form><section><h2>Код от Apple</h2><p class="soft">Он пришёл на ваши устройства или в SMS.</p>

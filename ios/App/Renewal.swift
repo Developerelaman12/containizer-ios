@@ -51,12 +51,22 @@ final class Renewal {
         note = notes.read().flatMap { $0.of == own.id ? $0 : nil } ?? RenewalNote(of: own.id, until: ends)
         // What was for another installation is not needed.
         if let until = Self.end(waiting.read()), until > note?.until ?? ends { waits = true } else { waiting.clear() }
-        appleId = safe.read().flatMap(Self.name)
+        takeIn(from: SignIn.left(in: places), team: own.team)
+        appleId = safe.read().flatMap(SignIn.init)?.apple_id
+    }
+
+    /// The installer has signed in a moment ago, so the player need not do it again.
+    private func takeIn(from file: URL, team: String) {
+        guard let left = try? Data(contentsOf: file) else { return }
+        if let new = SignIn(left), new.isBetter(than: safe.read().flatMap(SignIn.init), team: team) { _ = safe.keep(left) }
+        try? FileManager.default.removeItem(at: file)
     }
 
     /// The app is on the screen.
     func look() async {
         guard !hold, let note, appleId != nil else { return }
+        // Not on the first day, when the player has had enough questions. iOS asks only once.
+        if note.isTime(Date()) { allowReminders() }
         if waits || note.isTime(Date()) && trouble != .signInAgain { await renew() }
         remind()
     }
@@ -110,8 +120,8 @@ final class Renewal {
 
     func signedIn(_ account: Data) {
         guard safe.keep(account) else { return trouble = .other }
-        appleId = Self.name(account)
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        appleId = SignIn(account)?.apple_id
+        allowReminders()
         // At once: so the player sees that it works.
         renewNow()
     }
@@ -149,8 +159,5 @@ final class Renewal {
 
     private static func end(_ permissions: [Data]?) -> Date? { permissions?.compactMap { Permission($0)?.ends }.min() }
 
-    private static func name(_ account: Data) -> String? {
-        struct Account: Decodable { let apple_id: String }
-        return (try? JSONDecoder().decode(Account.self, from: account))?.apple_id
-    }
+    private func allowReminders() { UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in } }
 }
