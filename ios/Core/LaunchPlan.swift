@@ -53,6 +53,9 @@ struct LaunchPlan: Equatable {
             // The engine ends a game that makes the same mistake 2000 times in a row. Some games make a harmless one in every
             // frame, such as looking for a Discord that is not there. With this only those are ended that stand still.
             "MADEIRA_FAULT_GUARD_RATE": "1",
+            // The video chip may refuse a pair of shaders that Windows allows. What they draw is missing then. Without this
+            // the engine drew with nothing in their place, and that ended the whole app.
+            "MADEIRA_DXMT_NIL_PSO_SKIP": "1",
         ]
         var settings: [String: String] = [:]
         if game.report.architecture == .x86 {

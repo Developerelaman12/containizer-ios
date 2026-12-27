@@ -159,6 +159,7 @@ func gamesTests() {
         equal(plan.environment["MADEIRA_LAUNCH_32BIT"], nil)
         equal(plan.environment["MADEIRA_WOW_KEEP_ALERT"], nil)
         equal(plan.environment["FEX_X87REDUCEDPRECISION"], nil)
+        equal(plan.environment["MADEIRA_DXMT_NIL_PSO_SKIP"], "1")
         equal(plan.settings, [:])
         var unity = game
         unity.report.engine = .unityIl2cpp
