@@ -27,14 +27,15 @@ struct LaunchPlan: Equatable {
     let settings: [String: String]
 
     /// `language` is the first one of the iPhone, such as "ru-KG".
-    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil) {
+    /// `steam` is the number of the game in Steam.
+    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil, steam: Int? = nil) {
         self.game = game
         codeMemory = 512
         let path = "C:\\Games\\" + game.exe.replacingOccurrences(of: "/", with: "\\")
         var environment = [
             "LC_ALL": Self.locale(language),
             "MADEIRA_EXE": path,
-            "MADEIRA_ARGS": "",
+            "MADEIRA_ARGS": GameRepairs.arguments(for: game),
             "MADEIRA_WORKDIR": String(path[..<path.lastIndex(of: "\\")!]),
             "MADEIRA_DESKTOP": "0",
             "MADEIRA_SCREEN_W": String(Self.screen.width),
@@ -99,7 +100,8 @@ struct LaunchPlan: Equatable {
                 environment["DXMT_CONFIG"] = "d3d11.mipClampBC=2"
             }
         }
-        self.environment = environment
+        // What a kind of games needs is said above. This is for single games.
+        self.environment = environment.merging(GameRepairs.environment(for: game, steam: steam)) { ours, _ in ours }
         self.settings = settings
     }
 

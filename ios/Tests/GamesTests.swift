@@ -193,6 +193,43 @@ func gamesTests() {
             equal(LaunchPlan(stumbling).environment["MADEIRA_FAULT_GUARD_RATE"], "1")
         }
     }
+    test("a game gets the repairs that were made for it") {
+        func repairs(_ exe: String, steam: Int? = nil) -> [String: String] {
+            var other = game
+            other.exe = exe
+            return GameRepairs.environment(for: other, steam: steam)
+        }
+        equal(repairs("My Game/bin/a.exe"), [:])
+        equal(repairs("DDLC/DDLC.exe"), ["MADEIRA_HIDE_HOST_VERSION_PLIST": "1", "MADEIRA_IMPORT_APPDIR": "1"])
+        // By the starter of an Unreal game, by a name with a space, by the number in Steam, by the folder.
+        equal(repairs("Pal/Binaries/Win64/Palworld-Win64-Shipping.exe")["MADEIRA_D3D11_GETDATA_PARK"], "2")
+        equal(repairs("Potion/Potion Craft.exe")["MADEIRA_FEX_TRACKER_OWN_HEAP"], "1")
+        equal(repairs("Hello/a.exe", steam: 521890), ["MADEIRA_OPENSSL_OLD_SHA": "1"])
+        equal(repairs("RocketLeague/Binaries/Win64/a.exe")["MADEIRA_HEAP_TAIL_KEEP"], "1")
+        // They reach the engine, and never against what the kind of the game needs.
+        var ddlc = game
+        ddlc.exe = "DDLC/DDLC.exe"
+        equal(LaunchPlan(ddlc).environment["MADEIRA_IMPORT_APPDIR"], "1")
+        let known = Set(LaunchPlan(game).environment.keys).subtracting(["MADEIRA_FAULT_GUARD_RATE"])
+        for line in GameRepairs.list.split(separator: "\n") {
+            let words = line.split(separator: " ")
+            equal(words.count > 2 && !known.contains(String(words[0])), true)
+            for word in words.dropFirst(2) { equal(["exe", "steam", "dir"].contains(word.split(separator: ":")[0]) && word.contains(":"), true) }
+        }
+
+        equal(LaunchPlan(game).environment["MADEIRA_ARGS"], "")
+        var muck = game
+        muck.exe = "Muck/Muck.exe"
+        equal(LaunchPlan(muck).environment["MADEIRA_ARGS"], "-systemallocator")
+
+        equal(GameRepairs.steamNumber(of: game, places), nil)
+        put(Data("480\r\n".utf8), "My Game/steam_appid.txt", in: places.games)
+        equal(GameRepairs.steamNumber(of: game, places), 480)
+        put(Data("521890".utf8), "My Game/bin/steam_appid.txt", in: places.games)
+        equal(GameRepairs.steamNumber(of: game, places), 521890)
+        try FileManager.default.removeItem(at: places.games.appendingPathComponent("My Game/steam_appid.txt"))
+        try FileManager.default.removeItem(at: places.games.appendingPathComponent("My Game/bin/steam_appid.txt"))
+    }
     test("a heavy game gets by with less memory") {
         let gb = 1 << 30
         func plan(_ size: Int, free: Int = 50 << 30, packed: Bool = false, _ architecture: Architecture = .x64) -> LaunchPlan {
