@@ -1,0 +1,28 @@
+--- a/build/wineserver/window_ios.c
++++ b/build/wineserver/window_ios.c
+@@ -1231,15 +1231,23 @@
+ static int all_windows_from_point( struct window *top, int x, int y, struct ratio dpi,
+                                    struct user_handle_array *array )
+ {
++    int everywhere;
++
+     if (!is_desktop_window( top ) && !is_desktop_window( top->parent ))
+     {
+         screen_to_client( top->parent, &x, &y, dpi );
+         dpi = get_window_dpi( top->parent );
+     }
+ 
+-    if (!is_point_in_window( top, &x, &y, dpi )) return 1;
++    /* Containizer 2026-12-27: Explorer gives the desktop its size and does not run here, so the desktop is empty and holds
++     * no point. A program that asked which window is under the pointer was told "none". An Unreal game asks for every
++     * picture, takes the pointer for gone and forgets its place: nothing in its 3D scene could be clicked. The desktop
++     * holds every point. */
++    everywhere = top == top->desktop->top_window;
++    if (everywhere) map_dpi_point( top, &x, &y, dpi, get_window_dpi( top ) );
++    else if (!is_point_in_window( top, &x, &y, dpi )) return 1;
+     /* if point is in client area, and window is not minimized or disabled, check children */
+-    if (!(top->style & (WS_MINIMIZE|WS_DISABLED)) && point_in_rect( &top->client_rect, x, y ))
++    if (!(top->style & (WS_MINIMIZE|WS_DISABLED)) && (everywhere || point_in_rect( &top->client_rect, x, y )))
+     {
+         if (!is_desktop_window(top))
+         {
