@@ -1,0 +1,263 @@
+--- a/dxmt/src/airconv/airconv_public.h
++++ b/dxmt/src/airconv/airconv_public.h
+@@ -296,6 +296,8 @@
+ enum SM50_SHADER_FLAG {
+   SM50_SHADER_FLAG_SAMPLE_NAN_TO_ZERO = 1 << 0,
+   SM50_SHADER_FLAG_DEFUSE_FMA = 1 << 1,
++  /* Containizer: only from SM50CompileFittingPixelShader. As MADEIRA_PS_PAIR_TYPES=1, for one shader. */
++  SM50_SHADER_FLAG_FIT_VERTEX = 1 << 30,
+ };
+ 
+ struct SM50_SHADER_COMMON_DATA {
+@@ -850,6 +852,11 @@
+   sm50_bitcode_t pBitcode, struct SM50_COMPILED_BITCODE *pData
+ );
+ AIRCONV_API void SM50DestroyBitcode(sm50_bitcode_t pBitcode);
++/* Containizer 2026-12-27: compiles a pixel shader of Direct3D 11 again, now so that Metal takes it together with this
++ * vertex shader (see ShaderStore in dxbc_converter.cpp). Both are given by the names of their functions. 0 is success. */
++AIRCONV_API int SM50CompileFittingPixelShader(
++  const char *VertexName, const char *PixelName, sm50_bitcode_t *ppBitcode
++);
+ AIRCONV_API size_t SM50GetErrorMessage(sm50_error_t pError, char *pBuffer, size_t BufferSize);
+ AIRCONV_API void SM50FreeError(sm50_error_t pError);
+ 
+--- a/dxmt/src/airconv/dxbc_converter.cpp
++++ b/dxmt/src/airconv/dxbc_converter.cpp
+@@ -28,6 +28,111 @@
+ 
+ #include "ftl.hpp"
+ 
++#include "../util/sha1/sha1_util.hpp"
++#include <fcntl.h>
++#include <mutex>
++#include <unistd.h>
++#include <unordered_map>
++
++/* Containizer 2026-12-27: SHADERS THAT METAL DOES NOT TAKE TOGETHER. In Direct3D a pixel shader may read what the vertex
++ * shader does not write, or writes as another type. Metal then makes no pipeline at all, and what it draws is missing
++ * (ml1031 and ps-pair-types repair that, but only the D3D12 part tells them the vertex shader). For Direct3D 11 nobody
++ * knows which two shaders meet until the pipeline is made, and d3d11.dll comes ready-made. So the pipeline is tried as
++ * before, and only if Metal refuses the pair, winemetal_unix.c asks for a pixel shader that fits.
++ *
++ * It knows only the names of the two functions: ps_<start of the shader's SHA-1>_<SHA-1 of the way it was compiled>. The
++ * code is found by the first number. It is noted when the game makes the shader, because one from the shader cache is
++ * never compiled again. A game may have thousands of them and little memory, so they wait in a file without a name. */
++namespace {
++
++class ShaderStore {
++  struct Place {
++    off_t at;
++    size_t size;
++    dxmt::Sha1Digest sha1;
++    /* Two shaders have the same start of their number: neither is used. */
++    bool shared;
++  };
++  std::mutex lock;
++  std::unordered_map<std::string, Place> places;
++  int file = -1;
++  off_t end = 0;
++
++public:
++  static constexpr size_t name_length = 3 + 8 + 1 + 40;
++
++  void
++  add(const void *code, size_t size) {
++    auto sha1 = dxmt::Sha1HashState::compute(code, size);
++    std::lock_guard<std::mutex> guard(lock);
++    if (file < 0) {
++      const char *folder = std::getenv("TMPDIR");
++      std::string path = std::string(folder && *folder ? folder : "/tmp") + "/shaders.XXXXXX";
++      file = mkstemp(path.data());
++      if (file < 0)
++        return;
++      unlink(path.c_str());
++    }
++    auto [place, is_new] = places.try_emplace(sha1.string().substr(0, 8), Place{end, size, sha1, false});
++    if (!is_new) {
++      if (place->second.sha1 != sha1)
++        place->second.shared = true;
++      return;
++    }
++    if (pwrite(file, code, size, end) != (ssize_t)size) {
++      places.erase(place);
++      return;
++    }
++    end += size;
++  }
++
++  std::vector<uint8_t>
++  find(const std::string &name, const char *kind) {
++    if (name.size() != name_length || !name.starts_with(kind))
++      return {};
++    std::lock_guard<std::mutex> guard(lock);
++    auto place = places.find(name.substr(3, 8));
++    if (place == places.end() || place->second.shared)
++      return {};
++    std::vector<uint8_t> code(place->second.size);
++    if (pread(file, code.data(), code.size(), place->second.at) != (ssize_t)code.size())
++      return {};
++    return code;
++  }
++};
++
++/* Never destroyed: threads of the game may still run when the app ends. */
++ShaderStore &
++shader_store() {
++  static auto &store = *new ShaderStore();
++  return store;
++}
++
++/* The second number in the name is made of these few values (CreateVariantShader in d3d11_shader.cpp), so they are found by
++ * trying them all. Only the usual sample mask is known here. */
++bool
++find_variant(const std::string &name, SM50_SHADER_PSO_PIXEL_SHADER_DATA &pixel, SM50_SHADER_COMMON_DATA &common) {
++  auto wanted = name.substr(3 + 8 + 1);
++  for (uint32_t i = 0; i < 4 * 2 * 2 * 256; i++) {
++    common.flags = (SM50_SHADER_FLAG)(i >> 10);
++    pixel.sample_mask = 0xffffffff;
++    pixel.unorm_output_reg_mask = i & 0xff;
++    pixel.dual_source_blending = i >> 8 & 1;
++    pixel.disable_depth_output = i >> 9 & 1;
++    dxmt::Sha1HashState state;
++    state.update(common.flags);
++    state.update(pixel.sample_mask);
++    state.update(pixel.unorm_output_reg_mask);
++    state.update(pixel.dual_source_blending);
++    state.update(pixel.disable_depth_output);
++    if (state.final().string() == wanted)
++      return true;
++  }
++  return false;
++}
++
++} // namespace
++
+ class SM50CompiledBitcodeInternal {
+ public:
+   llvm::SmallVector<char, 0> vec;
+@@ -403,6 +508,8 @@
+     sig_ctx.pso_sample_mask = pso_sample_mask;
+     if (pso_pixel_formats)
+       memcpy(sig_ctx.pixel_formats, pso_pixel_formats, sizeof(sig_ctx.pixel_formats));
++    if (shader_flags & SM50_SHADER_FLAG_FIT_VERTEX)
++      sig_ctx.ps_pair_types = true;
+     for (auto &p : pShaderInternal->signature_handlers) {
+       p(sig_ctx);
+     }
+@@ -1361,6 +1468,9 @@
+   );
+   decltype(sm50_shader->bbs)().swap(sm50_shader->bbs);
+   decltype(sm50_shader->signature_handlers)().swap(sm50_shader->signature_handlers);
++  if (sm50_shader->shader_type == microsoft::D3D10_SB_PIXEL_SHADER ||
++      sm50_shader->shader_type == microsoft::D3D10_SB_VERTEX_SHADER)
++    shader_store().add(pBytecode, BytecodeSize);
+   return 0;
+ }
+ 
+@@ -1814,6 +1924,49 @@
+   pData->Size = pBitcodeInternal->vec.size();
+ }
+ 
++AIRCONV_API int SM50CompileFittingPixelShader(
++  const char *VertexName, const char *PixelName, sm50_bitcode_t *ppBitcode
++) {
++  *ppBitcode = nullptr;
++  std::string pixel_name = PixelName ? PixelName : "";
++  auto vertex = shader_store().find(VertexName ? VertexName : "", "vs_");
++  auto pixel = shader_store().find(pixel_name, "ps_");
++  if (vertex.empty() || pixel.empty())
++    return 1;
++
++  SM50_SHADER_COMMON_DATA common = {};
++  common.type = SM50_SHADER_COMMON;
++  common.metal_version = SM50_SHADER_METAL_310;
++  SM50_SHADER_PSO_PIXEL_SHADER_DATA data = {};
++  data.type = SM50_SHADER_PSO_PIXEL_SHADER;
++  data.next = &common;
++  if (!find_variant(pixel_name, data, common))
++    return 2;
++  common.flags = (SM50_SHADER_FLAG)(common.flags | SM50_SHADER_FLAG_FIT_VERTEX);
++  SM50_SHADER_PSO_VERTEX_INTERFACE_DATA with = {};
++  with.type = SM50_SHADER_PSO_VERTEX_INTERFACE;
++  with.next = &data;
++  with.vertex_bytecode = vertex.data();
++  with.vertex_bytecode_size = (uint32_t)vertex.size();
++
++  sm50_shader_t shader = nullptr;
++  sm50_error_t error = nullptr;
++  MTL_SHADER_REFLECTION reflection = {};
++  if (SM50Initialize(pixel.data(), pixel.size(), &shader, &reflection, &error)) {
++    SM50FreeError(error);
++    return 3;
++  }
++  int failed = SM50Compile(
++    shader, (SM50_SHADER_COMPILATION_ARGUMENT_DATA *)&with, PixelName, ppBitcode, &error
++  );
++  SM50Destroy(shader);
++  if (failed) {
++    SM50FreeError(error);
++    return 4;
++  }
++  return 0;
++}
++
+ AIRCONV_API void SM50DestroyBitcode(sm50_bitcode_t pBitcode) {
+   auto pBitcodeInternal = (SM50CompiledBitcodeInternal *)pBitcode;
+   delete pBitcodeInternal;
+--- a/dxmt/src/winemetal/unix/winemetal_unix.c
++++ b/dxmt/src/winemetal/unix/winemetal_unix.c
+@@ -2493,6 +2493,34 @@
+ 
+ #endif
+ 
++/* Containizer 2026-12-27: Metal has refused a pair of shaders that Direct3D 11 allows. The pixel shader is compiled again
++ * for this very vertex shader (ShaderStore in airconv/dxbc_converter.cpp). Until now everything drawn with such a pair was
++ * missing, or the app was closed: Drunken Goddess Reflux, Unreal Engine 4, 40 seconds after its start. */
++static id<MTLFunction>
++containizer_fitting_fragment(id<MTLDevice> device, id<MTLFunction> vertex, id<MTLFunction> fragment, NSError *why) {
++  if (!vertex || !fragment ||
++      [[why localizedDescription] rangeOfString:@"mismatching vertex shader output type"].location == NSNotFound)
++    return nil;
++  sm50_bitcode_t bitcode = NULL;
++  int failed = SM50CompileFittingPixelShader([[vertex name] UTF8String], [[fragment name] UTF8String], &bitcode);
++  id<MTLFunction> fitting = nil;
++  if (!failed) {
++    struct SM50_COMPILED_BITCODE code;
++    SM50GetCompiledBitcode(bitcode, &code);
++    dispatch_data_t data = dispatch_data_create(code.Data, code.Size, NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
++    id<MTLLibrary> library = [device newLibraryWithData:data error:NULL];
++    fitting = [library newFunctionWithName:[fragment name]];
++    [library release];
++    dispatch_release(data);
++    SM50DestroyBitcode(bitcode);
++  }
++  static atomic_uint seen;
++  if (atomic_fetch_add(&seen, 1) < 32)
++    fprintf(stderr, "[shader-fit] %.11s with %.11s: %s (%d)\n", [[fragment name] UTF8String], [[vertex name] UTF8String],
++            fitting ? "compiled again" : "stays as it is", failed);
++  return fitting;
++}
++
+ static NTSTATUS
+ CREATES(_MTLDevice_newRenderPipelineState)(void *obj) {
+   struct unixcall_mtldevice_newrenderpso *params = obj;
+@@ -2581,6 +2609,19 @@
+                                                                                                   error:&err];
+     if (madeira_arch && params->ret_pso && !err) madeira_arch_add(descriptor, 0);
+   }
++  if (!params->ret_pso && err) {
++    id<MTLFunction> fitting = containizer_fitting_fragment(
++        (id<MTLDevice>)params->device, descriptor.vertexFunction, descriptor.fragmentFunction, err);
++    if (fitting) {
++      descriptor.fragmentFunction = fitting;
++      [fitting release];
++      err = NULL;
++      params->ret_pso = (obj_handle_t)[(id<MTLDevice>)params->device newRenderPipelineStateWithDescriptor:descriptor
++                                                                                                  options:options
++                                                                                               reflection:nil
++                                                                                                    error:&err];
++    }
++  }
+   [madeira_arch release];
+   params->ret_error = (obj_handle_t)[err retain];
+   if (!err && info->binary_archive_for_serialization) {
