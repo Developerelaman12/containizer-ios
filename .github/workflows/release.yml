@@ -1,0 +1,36 @@
+# Puts the app of a finished build (ios.yml) into a release that nobody sees yet. Runs only by hand.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the build
+        required: true
+      tag:
+        description: Name of the release, for example v0.1
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - run: gh run download "$RUN" -n Containizer -D app
+      - name: Nothing in it that may not be handed out
+        run: |
+          unzip -l app/Containizer.ipa > list
+          ! grep -E 'x86_64-vcruntime/.+dll|x86_64-opengl/dxil.dll|sound-|mobileprovision' list
+          sha256sum app/Containizer.ipa | tee sum
+      # The release belongs to the source that the app was built from.
+      - run: |
+          commit=$(gh api "repos/$GH_REPO/actions/runs/$RUN" --jq .head_sha)
+          gh release create "$TAG" app/Containizer.ipa --draft --target "$commit" --title "Containizer ${TAG#v}" --notes "sha256: $(cut -d' ' -f1 sum)"
