@@ -75,6 +75,10 @@ struct LaunchPlan: Equatable {
         // it throws away, and the game ends itself a little later. That was MiSide in every third start.
         case .unityIl2cpp:
             for name in ["REAL_SUSPEND", "SUSPEND_LOCK_SAFE", "CTX_REFRESH_64", "GETCTX_X18"] { environment["MADEIRA_" + name] = "1" }
+        // Mono makes memory for its code, sometimes right behind a file of the game. The engine then takes that memory for
+        // the end of the file and does not let Mono write into it: the game stands still soon after the start.
+        case .unity:
+            environment["MADEIRA_MZ_VIEW_CHECK"] = "1"
         // Its starter looks for the C++ libraries of Microsoft, which Wine has, and leaves if they are not announced.
         case .unreal:
             environment["MADEIRA_VCRT_ARM64_KEY"] = "1"
