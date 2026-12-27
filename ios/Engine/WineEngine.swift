@@ -184,6 +184,9 @@ final class WineEngine: Engine {
             try? FileManager.default.removeItem(at: places.windows.appendingPathComponent(".update-timestamp"))
         }
         madeira_seed_prefix_if_needed(folder)
+        // Only now: the server of Wine reads the registry when it starts, and writes it itself after that.
+        let registry = places.windows.appendingPathComponent("system.reg")
+        if let described = (try? Data(contentsOf: registry)).flatMap(Monitor.describe) { try described.write(to: registry, options: .atomic) }
         try places.linkGames()
         try Data().write(to: whole)
 
