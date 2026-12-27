@@ -53,7 +53,7 @@ final class Tour: XCTestCase {
         try see("2 0 4 8 1 6", "code")
         try see("Ключ готов", "made")
         try tap("Готово")
-        try see("Включите Clash Mi", "step 2")
+        try see("Скачать Clash Mi", "step 2")
         try see("Выключите его на минуту", "step 3")
         try see("Запускаю", "start")
         // The game lies under that text already, and a touch would come too early.

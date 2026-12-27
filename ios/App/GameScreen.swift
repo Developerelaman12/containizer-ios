@@ -118,7 +118,7 @@ private struct StartSteps: View {
             step(1, "Ключ для запуска", done: state != .noKey, badKey ? "Это не ключ для iPhone." : PairingKey.advice(phoneMakesIt: engine.makesKeys)) {
                 KeyButtons(makes: engine.makesKeys, make: { making = true }, choose: { choosing = true })
             }
-            step(2, "VPN", done: state == .noAnswer, "Включите Clash Mi или LocalDevVPN. Он нужен, чтобы iPhone мог обратиться сам к себе, в интернет он не ходит.") { EmptyView() }
+            step(2, "VPN", done: state == .noAnswer) { VpnStep() }
             step(3, "Мобильный интернет", done: false, "Выключите его на минуту. Игра запустится сама, и его можно будет включить обратно. С Wi-Fi выключать не нужно, только вверху экрана должен быть его значок. Если вместо него там LTE или 5G, выключите в настройках сотовой связи «Помощь Wi-Fi».") { EmptyView() }
             Button("Назад", action: close).buttonStyle(Pill(filled: false, tint: .white)).padding(.top, 4)
         }
@@ -126,14 +126,17 @@ private struct StartSteps: View {
     }
 
     /// Only the first step that is not done explains itself.
-    private func step(_ number: Int, _ title: String, done: Bool, _ text: String, @ViewBuilder action: () -> some View) -> some View {
+    private func step(_ number: Int, _ title: String, done: Bool, _ text: String = "", @ViewBuilder action: () -> some View) -> some View {
         let now = number == (state == .noKey ? 1 : state == .noVpn ? 2 : 3)
         return HStack(alignment: .top, spacing: 14) {
             Image(systemName: done ? "checkmark.circle.fill" : "\(number).circle\(now ? ".fill" : "")")
                 .font(.system(size: 26)).foregroundStyle(done || now ? Color.brand : .white.opacity(0.5))
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.heading).opacity(done || now ? 1 : 0.5).frame(minHeight: 28)
-                if now { Text(text).font(.text); action() }
+                if now {
+                    if !text.isEmpty { Text(text).font(.text) }
+                    action()
+                }
             }
         }
         .accessibilityElement(children: .combine)

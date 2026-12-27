@@ -1,0 +1,8 @@
+--- a/app/Madeira/JITNetwork.swift
++++ b/app/Madeira/JITNetwork.swift
+@@ -48,3 +48,4 @@
+         /// LocalDevVPN's own tunnel: a VPN interface whose address is in its 10.7.0.0/16.
+-        var isLocalDevVPN: Bool { isVPN && address.hasPrefix("10.7.") }
++        // Containizer asks the way itself first (Core/Loopback.swift), so any VPN that hands things back is good.
++        var isLocalDevVPN: Bool { isVPN }
+     }
