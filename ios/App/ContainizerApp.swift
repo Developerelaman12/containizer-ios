@@ -17,7 +17,7 @@ struct ContainizerApp: App {
                     GameScreen(session: session, art: model.art, cover: model.cover, close: model.endSession).id(ObjectIdentifier(session))
                         .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
-                if intro { Intro(sounds: model.sounds) { intro = false } }
+                if intro { Intro(night: model.night) { intro = false } }
             }
             .animation(.easeOut(duration: 0.35), value: model.session == nil)
             // A gamepad is for the game. Otherwise its stick would walk over the buttons of the app too.

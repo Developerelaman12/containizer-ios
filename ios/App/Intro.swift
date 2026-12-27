@@ -1,9 +1,12 @@
+import CoreText
 import SwiftUI
+import UIKit
 
-/// The opening: the container from the logo drops in, spins and opens, and the blocks inside build the name.
+/// The opening: a point of light draws the logo, the drawing rises from its sheet and turns around, the dark room
+/// folds into the icon of the app, and the name comes out from behind it.
 /// A tap skips it. With less motion chosen in the settings of iOS it ends at once.
 struct Intro: View {
-    let sounds: Sounds
+    let night: Bool
     let end: () -> Void
     @State private var clock = MovieClock()
     @Environment(\.accessibilityReduceMotion) private var still
@@ -11,18 +14,13 @@ struct Intro: View {
     var body: some View {
         TimelineView(.animation) { timeline in
             let time = clock.time(at: timeline.date)
-            Canvas(opaque: false) { context, size in IntroMovie.shared.draw(&context, size, time) }
+            Canvas(opaque: false) { context, size in IntroMovie.shared.draw(&context, size, time, night) }
                 .opacity(1 - IntroMovie.part(time, IntroMovie.hold, IntroMovie.end))
-                .onChange(of: !still && time >= 0, initial: true) { _, moves in if moves { sounds.playOpening() } }
                 .onChange(of: still || time >= IntroMovie.end, initial: true) { _, over in if over { end() } }
         }
         .ignoresSafeArea()
         .contentShape(Rectangle())
-        .onAppear { sounds.prepareOpening() }
-        .onTapGesture {
-            sounds.stopOpening()
-            end()
-        }
+        .onTapGesture(perform: end)
         .accessibilityHidden(true)
     }
 }
@@ -51,9 +49,12 @@ private struct Tint {
     func to(_ other: Tint, _ x: Double) -> Tint { Tint(r + (other.r - r) * x, g + (other.g - g) * x, b + (other.b - b) * x) }
     func color(_ alpha: Double = 1) -> Color { Color(red: r, green: g, blue: b).opacity(alpha) }
 
-    static let white = Tint(1, 1, 1), black = Tint(0, 0, 0), cyan = Tint(0x00D9ED), blue = Tint(0x0050FF)
-    static let names = [Tint(0xFF6B9D), Tint(0x8D9BFF), Tint(0x2ED3B0), Tint(0xFF8147), Tint(0xFFD43B)]
+    static let white = Tint(1, 1, 1), black = Tint(0, 0, 0), cyan = Tint(0x00D9ED), blue = Tint(0x0050FF), ink = Tint(0x0B0710)
+    static let room = Tint(0x04060D), lamp = Tint(0x0A4A63), chalk = Tint(0xD9F8FF)
 }
+
+/// Points of the logo around its middle.
+private func points(_ list: [(Double, Double)]) -> [CGPoint] { list.map { CGPoint(x: $0.0 - 644.5, y: $0.1 - 508.5) } }
 
 /// Draws any moment of the opening.
 @MainActor
@@ -61,248 +62,436 @@ private final class IntroMovie {
     static let shared = IntroMovie()
 
     // Moments of the movie, in seconds.
-    static let landed = 0.42, doors = 1.3, burst = 1.45, sweep = 2.5, hold = 3.3, end = 3.65
+    static let rise = 0.34, solid = 1.18, turn = 1.28, fold = 2.14, folded = 2.6, slide = 2.62, slid = 3.15, shine = 3.2, hold = 3.9, end = 4.25
 
     /// How far `t` is between two moments, from 0 to 1.
     nonisolated static func part(_ t: Double, _ from: Double, _ to: Double) -> Double { max(0, min((t - from) / (to - from), 1)) }
-    private static func smooth(_ x: Double) -> Double { x * x * (3 - 2 * x) }
-    private static func mix(_ a: Double, _ b: Double, _ x: Double) -> Double { a + (b - a) * x }
-    /// Stops a little past the end and comes back.
-    private static func overshoot(_ x: Double) -> Double { 1 + 2.2 * pow(x - 1, 3) + 1.2 * pow(x - 1, 2) }
+    private func part(_ t: Double, _ from: Double, _ to: Double) -> Double { Self.part(t, from, to) }
+    private func mix(_ a: Double, _ b: Double, _ x: Double) -> Double { a + (b - a) * x }
+    private func mix(_ a: CGPoint, _ b: CGPoint, _ x: Double) -> CGPoint { CGPoint(x: mix(a.x, b.x, x), y: mix(a.y, b.y, x)) }
+    private func smooth(_ x: Double) -> Double { x * x * (3 - 2 * x) }
+    /// Starts and stops softly; a higher `power` is faster in the middle.
+    private func soft(_ x: Double, _ power: Double = 3) -> Double { x < 0.5 ? pow(2 * x, power) / 2 : 1 - pow(2 - 2 * x, power) / 2 }
+    private func slowing(_ x: Double) -> Double { 1 - pow(1 - x, 4) }
+    private func braking(_ x: Double) -> Double { x >= 1 ? 1 : 1 - pow(2, -10 * x) }
+    /// Goes a little too far and comes back.
+    private func springy(_ x: Double) -> Double { 1 + 2.4 * pow(x - 1, 3) + 1.4 * pow(x - 1, 2) }
 
-    private static let letters: [Character: String] = [
-        "C": "####,#...,#...,#...,####", "O": "####,#..#,#..#,#..#,####", "N": "#...#,##..#,#.#.#,#..##,#...#",
-        "T": "###,.#.,.#.,.#.,.#.", "A": "####,#..#,####,#..#,#..#", "I": "#,#,#,#,#", "Z": "####,...#,.##.,#...,####",
-        "E": "####,#...,###.,#...,####", "R": "####,#..#,####,#.#.,#..#",
+    // MARK: The logo
+
+    /// The lines of the logo, each with the moments at which it is drawn, from its first point to the last.
+    private let lines: [(points: [CGPoint], from: Double, to: Double)] = [
+        (points([(340, 710), (624, 732), (624, 459), (341, 432), (340, 710)]), 0.30, 0.92),
+        (points([(481, 446), (480, 721)]), 0.72, 0.98),
+        (points([(341, 579), (624, 593)]), 0.78, 1.02),
+        (points([(341, 432), (702, 318)]), 0.62, 0.95),
+        (points([(624, 732), (948, 618), (948, 285), (691, 285), (838, 383), (650, 458)]), 0.42, 1.12),
+        (points([(624, 600), (948, 483)]), 0.86, 1.14),
     ]
+    /// The glass between the lines.
+    private let panes: [(points: [CGPoint], alpha: Double)] = [
+        (points([(341, 432), (481, 446), (480.5, 586), (341, 579)]), 0.42), (points([(481, 446), (624, 459), (624, 593), (480.5, 586)]), 0.32),
+        (points([(341, 579), (480.5, 586), (480, 721), (340, 710)]), 0.32), (points([(480.5, 586), (624, 593), (624, 732), (480, 721)]), 0.24),
+        (points([(341, 432), (702, 318), (740, 318), (838, 383), (650, 458), (624, 459)]), 0.5),
+        (points([(624, 459), (650, 458), (838, 383), (691, 285), (948, 285), (948, 483), (624, 600)]), 0.36),
+        (points([(624, 600), (948, 483), (948, 618), (624, 732)]), 0.2),
+    ]
+    /// Circles of the drawing: middle, radius and the moment at which each begins.
+    private let rings: [(middle: CGPoint, radius: Double, from: Double)] = [
+        (CGPoint(x: -20.5, y: 223.5), 64, 0.55), (CGPoint(x: -20.5, y: -49.5), 64, 0.62), (CGPoint(x: -20.5, y: 87), 64, 0.7),
+        (CGPoint(x: 303.5, y: -223.5), 92, 0.6), (CGPoint(x: -303.5, y: -76.5), 48, 0.75), (CGPoint(x: 303.5, y: 109.5), 58, 0.8),
+        (CGPoint(x: -162, y: 77), 206, 0.5),
+    ]
+    /// Thin lines that go on past the lines of the logo.
+    private let guides: [(from: CGPoint, to: CGPoint, start: Double)]
+    /// Every straight piece of the logo as a bar, by its corners.
+    private let bars: [[CGPoint]]
+    private let letters: [(shape: Path, x: Double, width: Double)]
 
-    /// One block of the name: its place in blocks from the middle, and a random way there.
-    private struct Block {
-        let x, y: Double
-        let color: Tint
-        let start, length, sideX, sideY, near, turnX, turnY: Double
-    }
+    // MARK: The picture
 
-    private let columns: Int
-    private let blocks: [Block]
-    private let rays: [(angle: Double, width: Double, delay: Double)]
-
-    // The current camera and the turn of the object being drawn.
-    private var middle = CGPoint.zero
-    private var focus = 1.0, atX = 0.0, atY = 0.0, atZ = 0.0
-    private var sinX = 0.0, cosX = 1.0, sinY = 0.0, cosY = 1.0
+    /// The movie is drawn as if a screen were 780 high, and is scaled as a whole.
+    private var size = CGSize.zero
+    private var middle: CGPoint { CGPoint(x: size.width / 2, y: size.height / 2) }
+    private let tile = 234.0, font = 121.0, gap = 48.0
+    private let drawn = 0.967, small = 0.2514
 
     private init() {
         var dice = Dice(state: 11)
-        var cells: [(x: Int, y: Int, letter: Int)] = []
-        var left = 0
-        for (index, letter) in "CONTAINIZER".enumerated() {
-            let rows = Self.letters[letter]!.split(separator: ",")
-            for (y, row) in rows.enumerated() {
-                for (x, mark) in row.enumerated() where mark == "#" { cells.append((left + x, y, index)) }
+        var guides: [(CGPoint, CGPoint, Double)] = []
+        var bars: [[CGPoint]] = []
+        for line in lines {
+            for (a, b) in zip(line.points, line.points.dropFirst()) {
+                let length = hypot(b.x - a.x, b.y - a.y), x = (b.x - a.x) / length, y = (b.y - a.y) / length
+                let before = dice.roll(50, 190), after = dice.roll(50, 190)
+                guides.append((CGPoint(x: a.x - x * before, y: a.y - y * before), CGPoint(x: b.x + x * after, y: b.y + y * after), dice.roll(0.42, 0.75)))
+                let u = x * 8.5, v = y * 8.5
+                bars.append([
+                    CGPoint(x: a.x - u + v, y: a.y - v - u), CGPoint(x: b.x + u + v, y: b.y + v - u),
+                    CGPoint(x: b.x + u - v, y: b.y + v + u), CGPoint(x: a.x - u - v, y: a.y - v + u),
+                ])
             }
-            left += rows[0].count + 1
         }
-        let columns = left - 1
-        self.columns = columns
-        blocks = cells.map { cell in
-            Block(
-                x: Double(cell.x) - Double(columns - 1) / 2, y: Double(cell.y) - 2, color: Tint.names[cell.letter % Tint.names.count],
-                start: Self.burst + dice.roll(0, 0.35), length: dice.roll(0.6, 0.85), sideX: dice.roll(-1, 1), sideY: dice.roll(-1, 1),
-                near: dice.roll(0.6, 1.65), turnX: dice.roll(-5, 5), turnY: dice.roll(-5, 5)
-            )
+        self.guides = guides
+        self.bars = bars
+
+        let face = UIFont.face(.display, 100) as CTFont
+        var letters: [(Path, Double, Double)] = []
+        var x = 0.0
+        for unit in "Containizer".utf16 {
+            var unit = unit, glyph = CGGlyph(), step = CGSize.zero, flip = CGAffineTransform(scaleX: 0.01, y: -0.01)
+            CTFontGetGlyphsForCharacters(face, &unit, &glyph, 1)
+            CTFontGetAdvancesForGlyphs(face, .horizontal, &glyph, &step, 1)
+            letters.append((CTFontCreatePathForGlyph(face, glyph, &flip).map { Path($0) } ?? Path(), x, step.width / 100))
+            x += step.width / 100
         }
-        rays = (0..<9).map { _ in (dice.roll(0, 2 * .pi), dice.roll(0.4, 1.4), dice.roll(0, 0.18)) }
+        self.letters = letters
     }
 
-    private func place(_ x: Double, _ y: Double, _ z: Double, _ turnX: Double, _ turnY: Double) {
-        (atX, atY, atZ) = (x, y, z)
-        (sinX, cosX, sinY, cosY) = (sin(turnX), cos(turnX), sin(turnY), cos(turnY))
-    }
-
-    private func turned(_ x: Double, _ y: Double, _ z: Double) -> (x: Double, y: Double, z: Double) {
-        let depth = z * cosY - x * sinY
-        return (x * cosY + z * sinY, y * cosX - depth * sinX, y * sinX + depth * cosX)
-    }
-
-    /// Where a point of the object is on the screen.
-    private func point(_ x: Double, _ y: Double, _ z: Double) -> CGPoint {
-        let p = turned(x, y, z)
-        let k = focus / max(focus * 0.05, focus + atZ + p.z)
-        return CGPoint(x: middle.x + (atX + p.x) * k, y: middle.y + (atY + p.y) * k)
-    }
-
-    private struct Side { let index: Int; let light: Double; let corners: [CGPoint] }
-
-    /// Sides of a box that are turned to the viewer or away from it.
-    private func sides(_ x: Double, _ y: Double, _ z: Double, front: Bool) -> [Side] {
-        (0..<6).compactMap { index in
-            let sign = index % 2 == 0 ? -1.0 : 1.0, axis = index / 2
-            let normal = turned(axis == 0 ? sign : 0, axis == 1 ? sign : 0, axis == 2 ? sign : 0)
-            let size = axis == 0 ? x : axis == 1 ? y : z
-            let along = normal.x * (atX + normal.x * size) + normal.y * (atY + normal.y * size) + normal.z * (atZ + normal.z * size + focus)
-            guard (along < 0) == front else { return nil }
-            let light = max(0, min(0.5 + 0.5 * (-0.35 * normal.x - 0.75 * normal.y - 0.55 * normal.z), 1))
-            let corners: [CGPoint]
-            switch axis {
-            case 0: corners = [point(sign * x, -y, -z), point(sign * x, -y, z), point(sign * x, y, z), point(sign * x, y, -z)]
-            case 1: corners = [point(-x, sign * y, -z), point(x, sign * y, -z), point(x, sign * y, z), point(-x, sign * y, z)]
-            default: corners = [point(-x, -y, sign * z), point(x, -y, sign * z), point(x, y, sign * z), point(-x, y, sign * z)]
+    func draw(_ context: inout GraphicsContext, _ real: CGSize, _ t: Double, _ night: Bool) {
+        let scale = min(real.height, real.width / 1.9) / 780
+        guard scale > 0 else { return }
+        context.scaleBy(x: scale, y: scale)
+        size = CGSize(width: real.width / scale, height: real.height / scale)
+        if t < Self.fold {
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Tint.black.to(.room, part(t, 0, 0.3)).color()))
+            glow(context, middle, size.width * 0.55, .lamp, 0.55 * part(t, 0.1, 1))
+            drawing(context, t)
+            guard t > Self.solid else { return }
+            glow(context, middle, 585, .cyan, 0.16 * part(t, Self.solid, Self.solid + 0.14))
+            blurred(context, t, t > 1.4 && t < 2.06 ? 5 : 1) { self.logo($0, $1) }
+        } else {
+            sky(context, t, night)
+            threads(context, t)
+            let fast = t < Self.fold + 0.1 ? 9 : t < Self.fold + 0.25 ? 5 : t > Self.slide && t < Self.slid + 0.1 ? 5 : 1
+            blurred(context, t, fast) { layer, t in
+                self.name(layer, t, night)
+                self.icon(layer, t, night)
             }
-            return Side(index: index, light: light, corners: corners)
         }
     }
 
-    private func shape(_ corners: [CGPoint]) -> Path {
+    /// Fast things are drawn at several moments of one picture. The mean of them is the blur of a camera.
+    private func blurred(_ context: GraphicsContext, _ t: Double, _ count: Int, _ draw: (GraphicsContext, Double) -> Void) {
+        guard count > 1 else { return draw(context, t) }
+        context.drawLayer { sum in
+            sum.blendMode = .plusLighter
+            sum.opacity = 1 / Double(count)
+            for index in 0..<count {
+                sum.drawLayer { draw($0, t + (Double(index) / Double(count) - 0.5) * 0.011) }
+            }
+        }
+    }
+
+    private func glow(_ context: GraphicsContext, _ at: CGPoint, _ radius: Double, _ tint: Tint, _ alpha: Double) {
+        guard alpha > 0 else { return }
+        let light = Gradient(stops: [
+            .init(color: tint.color(alpha), location: 0), .init(color: tint.color(0.55 * alpha), location: 0.25),
+            .init(color: tint.color(0.17 * alpha), location: 0.55), .init(color: tint.color(0), location: 1),
+        ])
+        context.fill(circle(at, radius), with: .radialGradient(light, center: at, startRadius: 0, endRadius: radius))
+    }
+
+    private func circle(_ at: CGPoint, _ radius: Double) -> Path {
+        Path(ellipseIn: CGRect(x: at.x - radius, y: at.y - radius, width: 2 * radius, height: 2 * radius))
+    }
+
+    private func shape(_ corners: [CGPoint], closed: Bool = true) -> Path {
         var path = Path()
         path.addLines(corners)
-        path.closeSubpath()
+        if closed { path.closeSubpath() }
         return path
     }
 
-    func draw(_ context: inout GraphicsContext, _ size: CGSize, _ t: Double) {
-        let w = size.width, h = size.height
-        middle = CGPoint(x: w / 2, y: h / 2)
-        focus = w
-        let all = Path(CGRect(origin: .zero, size: size))
-        context.fill(all, with: .color(.black))
-        let sky = Gradient(colors: [Tint(0x06262E).color(Self.part(t, 0, 0.6)), .clear])
-        context.fill(all, with: .radialGradient(sky, center: CGPoint(x: w / 2, y: h * 0.45), startRadius: 0, endRadius: w * 0.6))
+    // MARK: The drawing and the solid logo
 
-        let up = Self.smooth(Self.part(t, 1.75, 2.35))
-        let unit = h * Self.mix(0.27, 0.2, up)
-        let fall = Self.part(t, 0, Self.landed)
-        // Falls faster and faster, then jumps once.
-        let hop = Self.part(t, Self.landed, Self.landed + 0.34)
-        let y = t < Self.landed ? -h * 0.95 * (1 - fall * fall) : -h * 0.07 * 4 * hop * (1 - hop) - h * 0.17 * up
-        glow(context, size, t, y)
+    /// Looks at the sheet. It leans back while the logo is being drawn, and the logo turns around once on its way to the front.
+    private struct Eye {
+        let middle: CGPoint
+        let zoom: Double
+        static let far = 1500.0
+        private let sinX, cosX, sinY, cosY, sinZ, cosZ: Double
 
-        func spin(_ at: Double) -> Double { 0.85 - 2 * .pi * (1 - Self.smooth(Self.part(at, 0.1, 1.35))) }
-        func tilt(_ at: Double) -> Double { 0.38 + 0.35 * sin(.pi * Self.part(at, 0.3, 1.3)) }
-        let strength = Self.part(t, 0.4, 0.6) * (1 - Self.part(t, 1.2, 1.6))
-        if strength > 0 {
-            for k in stride(from: 5.0, through: 1, by: -1) {
-                place(0, y, 0, tilt(t - k * 0.03), spin(t - k * 0.03))
-                echo(context, unit * (1 + 0.13 * k), 0.32 * strength / k)
-            }
+        init(middle: CGPoint, zoom: Double, lean: Double, spin: Double) {
+            (self.middle, self.zoom) = (CGPoint(x: middle.x, y: middle.y + 10 * lean), zoom)
+            (sinX, cosX) = (sin(-0.98 * lean), cos(-0.98 * lean))
+            (sinY, cosY) = (sin(spin), cos(spin))
+            (sinZ, cosZ) = (sin(-0.42 * lean), cos(-0.42 * lean))
         }
-        let open = Self.smooth(Self.part(t, Self.doors, Self.doors + 0.25)) * (1 - Self.smooth(Self.part(t, 2.0, 2.35)))
-        place(0, y, 0, tilt(t), spin(t))
-        beams(context, size, t, from: point(unit, 0, 0))
-        container(context, unit, open)
-        let door = turned(unit, 0, 0)
-        let from = (x: door.x, y: y + door.y, z: door.z)
 
-        // Blocks that have arrived are behind the ones that still fly.
-        for block in blocks where t >= block.start + block.length { draw(block, context, size, t, from) }
-        for block in blocks where t >= block.start && t < block.start + block.length { draw(block, context, size, t, from) }
+        func turned(_ x: Double, _ y: Double, _ z: Double) -> (x: Double, y: Double, z: Double) {
+            let x1 = x * cosZ - y * sinZ, y1 = x * sinZ + y * cosZ
+            let y2 = y1 * cosX - z * sinX, z2 = y1 * sinX + z * cosX
+            return (x1 * cosY + z2 * sinY, y2, z2 * cosY - x1 * sinY)
+        }
+
+        /// Where a point is on the screen.
+        func at(_ point: CGPoint, _ z: Double = 0) -> CGPoint {
+            let p = turned(point.x, point.y, z)
+            let k = Self.far / (Self.far + p.z) * zoom
+            return CGPoint(x: middle.x + p.x * k, y: middle.y + p.y * k)
+        }
+
+        /// A surface that looks along `normal` shows its face.
+        func sees(_ normal: (x: Double, y: Double, z: Double), _ at: (x: Double, y: Double, z: Double)) -> Bool {
+            normal.x * at.x + normal.y * at.y + normal.z * (at.z + Self.far) < 0
+        }
     }
 
-    /// Light on the floor under the container, brighter when it lands.
-    private func glow(_ context: GraphicsContext, _ size: CGSize, _ t: Double, _ y: Double) {
-        let near = max(0, min(1 + y / size.height, 1))
-        let flash = Self.part(t, Self.landed - 0.03, Self.landed) * (1 - Self.part(t, Self.landed, Self.landed + 0.5))
-        let radius = size.height * (0.42 + 0.35 * flash)
-        let alpha = max(0, min(near * (0.45 + 0.55 * flash) * (1 - 0.6 * Self.part(t, 1.7, 2.3)), 1))
-        var floor = context
-        floor.translateBy(x: size.width / 2, y: size.height * 0.8)
-        floor.scaleBy(x: 1, y: 0.13)
-        let light = Gradient(colors: [Tint.cyan.to(.white, flash).color(alpha), Tint.cyan.color(0.3 * alpha), .clear])
-        floor.fill(
-            Path(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2)),
-            with: .radialGradient(light, center: .zero, startRadius: 0, endRadius: radius)
+    private func eye(_ t: Double) -> Eye {
+        let around = part(t, Self.turn, Self.fold)
+        let lean = soft(part(t, 0.36, 1.25)) * (1 - soft(around))
+        let near = mix(1.12, 1, smooth(part(t, 0, 1.2))) * (1 + 0.16 * sin(.pi * around))
+        return Eye(middle: middle, zoom: drawn * near, lean: lean, spin: 2 * .pi * soft(around, 5))
+    }
+
+    /// The beginning of a line up to a share of its length.
+    private func beginning(_ line: [CGPoint], _ share: Double) -> [CGPoint] {
+        var left = share * zip(line, line.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+        var result = [line[0]]
+        for (a, b) in zip(line, line.dropFirst()) {
+            let length = hypot(b.x - a.x, b.y - a.y)
+            result.append(mix(a, b, min(left / length, 1)))
+            left -= length
+            if left <= 0 { break }
+        }
+        return result
+    }
+
+    private func drawing(_ context: GraphicsContext, _ t: Double) {
+        let eye = eye(t)
+        let there = part(t, 0.3, 0.7) * (1 - smooth(part(t, 1.35, 1.75)))
+        if there > 0 { sheet(context, eye, t, there) }
+
+        let fresh = 1 - part(t, Self.solid, Self.solid + 0.12)
+        for line in lines where fresh > 0 {
+            let done = soft(part(t, line.from, line.to))
+            guard done > 0 else { continue }
+            let points = beginning(line.points, done).map { eye.at($0) }
+            let path = shape(points, closed: false)
+            context.stroke(path, with: .color(Tint.cyan.color(0.13 * fresh)), style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
+            context.stroke(path, with: .color(Tint.cyan.to(.white, 0.55).color(fresh)), style: StrokeStyle(lineWidth: 3.6, lineCap: .round, lineJoin: .round))
+            if done < 1, let tip = points.last {
+                glow(context, tip, 34, .cyan, 0.9)
+                context.fill(circle(tip, 5), with: .color(.white))
+            }
+        }
+
+        // The point that flies in and begins.
+        guard t < Self.rise + 0.12 else { return }
+        let goal = eye.at(lines[0].points[0])
+        let at = CGPoint(x: goal.x, y: mix(size.height * 1.15, goal.y, slowing(part(t, 0.02, Self.rise))))
+        let tail = mix(585, 0, slowing(part(t, 0.1, Self.rise + 0.08))), radius = mix(17, 6, part(t, Self.rise - 0.08, Self.rise + 0.12))
+        let trail = Gradient(colors: [Tint.cyan.color(0.85), Tint.blue.color(0)])
+        context.fill(
+            Path(CGRect(x: at.x - radius, y: at.y, width: 2 * radius, height: tail)),
+            with: .linearGradient(trail, startPoint: at, endPoint: CGPoint(x: at.x, y: at.y + tail + 1))
+        )
+        glow(context, at, radius * 6, .cyan, 0.7)
+        context.fill(circle(at, radius), with: .color(Tint.cyan.to(.white, 0.5).color()))
+    }
+
+    /// The sheet with its points, helping lines and circles.
+    private func sheet(_ context: GraphicsContext, _ eye: Eye, _ t: Double, _ alpha: Double) {
+        let come = mix(1.35, 1, smooth(part(t, 0.3, 0.62))), x = 430 * come, y = 322 * come
+        let paper = shape([CGPoint(x: -x, y: -y), CGPoint(x: x, y: -y), CGPoint(x: x, y: y), CGPoint(x: -x, y: y)].map { eye.at($0) })
+        context.fill(paper, with: .color(Tint.chalk.color(0.03 * alpha)))
+        context.stroke(paper, with: .color(Tint.chalk.color(0.42 * alpha)), lineWidth: 1.6)
+        var dots = Path()
+        for i in -7...7 {
+            for j in -5...5 { dots.addPath(circle(eye.at(CGPoint(x: Double(i) * x / 7.5, y: Double(j) * y / 5.5)), 1.25)) }
+        }
+        context.fill(dots, with: .color(Tint.chalk.color(0.22 * alpha)))
+
+        var thin = Path(), ends = Path(), round = Path()
+        for guide in guides {
+            let grown = slowing(part(t, guide.start, guide.start + 0.38))
+            guard grown > 0 else { continue }
+            let half = mix(guide.from, guide.to, 0.5)
+            let from = eye.at(mix(half, guide.from, grown)), to = eye.at(mix(half, guide.to, grown))
+            thin.move(to: from)
+            thin.addLine(to: to)
+            ends.addPath(circle(from, 2.6))
+            ends.addPath(circle(to, 2.6))
+        }
+        for (index, ring) in rings.enumerated() {
+            let grown = soft(part(t, ring.from, ring.from + 0.5))
+            guard grown > 0 else { continue }
+            round.addLines((0...48).map { step in
+                let angle = Double(index) * 1.3 + 2 * .pi * grown * Double(step) / 48
+                return eye.at(CGPoint(x: ring.middle.x + ring.radius * cos(angle), y: ring.middle.y + ring.radius * sin(angle)))
+            })
+        }
+        context.stroke(thin, with: .color(Tint.chalk.color(0.36 * alpha)), lineWidth: 1.3)
+        context.fill(ends, with: .color(Tint.chalk.color(0.7 * alpha)))
+        context.stroke(round, with: .color(Tint.chalk.color(0.62 * alpha)), lineWidth: 1.7)
+    }
+
+    /// The logo as a thick thing over its drawing.
+    private func logo(_ context: GraphicsContext, _ t: Double) {
+        let eye = eye(t), last = Self.fold - 0.02
+        let alpha = part(t, Self.solid, Self.solid + 0.14)
+        let up = 46 * soft(part(t, Self.solid + 0.05, Self.turn + 0.35)) * (1 - soft(part(t, 1.75, last)))
+        let depth = 74 * springy(part(t, Self.solid + 0.02, Self.solid + 0.3)) * (1 - smooth(part(t, 1.9, last)))
+        if depth > 1 { walls(context, eye, up, depth, alpha) }
+
+        let glass = alpha * part(t, Self.solid + 0.1, Self.solid + 0.4) * (1 - part(t, 1.95, 2.12))
+        if glass > 0 {
+            for pane in panes {
+                let path = shape(pane.points.map { eye.at($0, -up) }), box = path.boundingRect, a = pane.alpha * glass
+                let light = Gradient(colors: [Tint.cyan.to(.white, 0.55).color(a), Tint.cyan.color(0.6 * a), Tint.blue.color(a)])
+                context.fill(path, with: .linearGradient(light, startPoint: box.origin, endPoint: CGPoint(x: box.maxX, y: box.maxY)))
+            }
+        }
+
+        let front = eye.sees(eye.turned(0, 0, -1), eye.turned(0, 0, -up))
+        let level = -up + (front ? -depth / 2 : depth / 2)
+        var face = Path()
+        for bar in bars {
+            face.addLines(bar.map { eye.at($0, level) })
+            face.closeSubpath()
+        }
+        context.fill(face, with: shading(eye.middle, eye.zoom, alpha, 0))
+    }
+
+    /// From light to dark over the whole logo. `plain` of 1 is the single color of the icon.
+    private func shading(_ middle: CGPoint, _ zoom: Double, _ alpha: Double, _ plain: Double) -> GraphicsContext.Shading {
+        let light = Gradient(stops: [
+            .init(color: Tint(0x7DF3FF).to(.cyan, plain).color(alpha), location: 0), .init(color: Tint.cyan.color(alpha), location: 0.45),
+            .init(color: Tint(0x00B9E6).to(.cyan, plain).color(alpha), location: 1),
+        ])
+        return .linearGradient(
+            light, startPoint: CGPoint(x: middle.x - 200 * zoom, y: middle.y - 220 * zoom), endPoint: CGPoint(x: middle.x + 200 * zoom, y: middle.y + 220 * zoom)
         )
     }
 
-    private func echo(_ context: GraphicsContext, _ unit: Double, _ alpha: Double) {
-        for front in [false, true] {
-            for side in sides(unit, unit * 0.44, unit * 0.44, front: front) {
-                let path = shape(side.corners)
-                context.fill(path, with: .color(Tint.cyan.color(alpha * 0.18)))
-                context.stroke(path, with: .color(Tint.cyan.color(alpha)), lineWidth: 1.6)
+    private func walls(_ context: GraphicsContext, _ eye: Eye, _ up: Double, _ depth: Double, _ alpha: Double) {
+        var walls: [(z: Double, light: Double, a: CGPoint, b: CGPoint)] = []
+        for bar in bars {
+            for (index, a) in bar.enumerated() {
+                let b = bar[(index + 1) % 4], length = hypot(b.x - a.x, b.y - a.y)
+                let normal = eye.turned((b.y - a.y) / length, (a.x - b.x) / length, 0)
+                let at = eye.turned((a.x + b.x) / 2, (a.y + b.y) / 2, -up)
+                guard eye.sees(normal, at) else { continue }
+                let toLight = normal.y * 0.8 + normal.x * 0.35 + normal.z * 0.4
+                walls.append((at.z, max(0, min(0.5 - 0.5 * toLight, 1)), a, b))
             }
         }
+        let near = -up - depth / 2, far = -up + depth / 2
+        for wall in walls.sorted(by: { $0.z > $1.z }) {
+            let path = shape([eye.at(wall.a, near), eye.at(wall.b, near), eye.at(wall.b, far), eye.at(wall.a, far)])
+            let color = GraphicsContext.Shading.color(Tint(0x00357F).to(Tint(0x0A9FD6), wall.light).color(alpha))
+            context.fill(path, with: color)
+            // Closes the seam to the next one.
+            if alpha == 1 { context.stroke(path, with: color, lineWidth: 0.8) }
+        }
     }
 
-    private func container(_ context: GraphicsContext, _ unit: Double, _ open: Double) {
-        let h = unit * 0.44
-        for front in [false, true] {
-            for side in sides(unit, h, h, front: front) {
-                let path = shape(side.corners), doorway = side.index == 1
-                if doorway {
-                    // The inside shines through the open doors.
-                    context.fill(path, with: .color(Tint.cyan.to(.white, 0.6 * open).color(0.12 + 0.8 * open)))
-                } else {
-                    let alpha = front ? 0.35 + 0.4 * side.light : 0.16
-                    let glass = Gradient(colors: [Tint.cyan.to(.white, side.light * 0.7).color(alpha), Tint.cyan.to(.blue, 0.75).color(alpha)])
-                    context.fill(path, with: .linearGradient(glass, startPoint: side.corners[0], endPoint: side.corners[2]))
-                }
-                edge(context, path, front ? 1 : 0.3)
-                // Ribs, as on a real container.
-                guard front, side.index > 1 else { continue }
-                let sign = side.index % 2 == 0 ? -h : h
-                var ribs = Path()
-                for i in 1...9 {
-                    let x = Self.mix(-unit, unit, Double(i) / 10)
-                    ribs.move(to: side.index / 2 == 1 ? point(x, sign, -h) : point(x, -h * 0.86, sign))
-                    ribs.addLine(to: side.index / 2 == 1 ? point(x, sign, h) : point(x, h * 0.86, sign))
-                }
-                context.stroke(ribs, with: .color(.white.opacity(0.3)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+    // MARK: The icon and the name
+
+    /// Soft clouds of color: light by day, dark at night.
+    private func sky(_ context: GraphicsContext, _ t: Double, _ night: Bool) {
+        let all = Path(CGRect(origin: .zero, size: size)), s = t - Self.fold
+        context.fill(all, with: .color(Tint(night ? 0x080A1F : 0xF3FAFD).color()))
+        let clouds: [(x: Double, y: Double, radius: Double, tint: Tint, alpha: Double)] = [
+            (0.95 - 0.05 * s, 1.05, 0.62, Tint(night ? 0x0B7C96 : 0x8DEBF5), 0.75), (0.05 + 0.05 * s, -0.1, 0.55, Tint(night ? 0x43209E : 0xBFD2FF), 0.6),
+            (0.62 + 0.04 * s, 1.2, 0.4, Tint(night ? 0x1B49C4 : 0x9DB9FF), 0.5), (0.3, 1.1, 0.45, Tint(night ? 0x0E2A66 : 0xD4F6FF), 0.7),
+        ]
+        for cloud in clouds {
+            let stops = (0...8).map { step in
+                let x = Double(step) / 8
+                return Gradient.Stop(color: cloud.tint.color(cloud.alpha * (1 - smooth(x))), location: x)
             }
-        }
-        let angle = open * 2
-        for sign in [-1.0, 1] {
-            let x = unit + h * sin(angle), z = sign * h * (1 - cos(angle))
-            let path = shape([point(unit, -h, sign * h), point(x, -h, z), point(x, h, z), point(unit, h, sign * h)])
-            context.fill(path, with: .color(Tint.cyan.to(.blue, 0.45).color(0.55)))
-            edge(context, path, 1)
+            let at = CGPoint(x: size.width * cloud.x, y: size.height * cloud.y)
+            context.fill(all, with: .radialGradient(Gradient(stops: stops), center: at, startRadius: 0, endRadius: size.width * cloud.radius))
         }
     }
 
-    /// A bright line with a soft light around it.
-    private func edge(_ context: GraphicsContext, _ path: Path, _ alpha: Double) {
-        context.stroke(path, with: .color(Tint.cyan.color(0.16 * alpha)), lineWidth: 8)
-        context.stroke(path, with: .color(Tint(0xB8F8FF).color(0.9 * alpha)), lineWidth: 1.6)
-    }
-
-    /// Beams from the opening doors.
-    private func beams(_ context: GraphicsContext, _ size: CGSize, _ t: Double, from: CGPoint) {
-        for ray in rays {
-            let x = Self.part(t, Self.doors + 0.05 + ray.delay, Self.doors + 0.5 + ray.delay)
-            if x <= 0 || x >= 1 { continue }
-            let far = size.width * (0.25 + x), near = size.width * 0.8 * x * x, spread = 0.02 + 0.05 * ray.width
-            func at(_ angle: Double, _ length: Double) -> CGPoint { CGPoint(x: from.x + cos(angle) * length, y: from.y + sin(angle) * length) }
-            let alpha = 0.75 * (1 - x)
-            let light = Gradient(colors: [Color.white.opacity(alpha), Tint.cyan.color(alpha), Tint.blue.color(alpha)])
-            context.fill(
-                shape([at(ray.angle, near), at(ray.angle - spread, far), at(ray.angle + spread, far)]),
-                with: .radialGradient(light, center: from, startRadius: 0, endRadius: far)
-            )
+    /// Two thin lines that fly by.
+    private func threads(_ context: GraphicsContext, _ t: Double) {
+        for (up, start) in [(true, 2.42), (false, 2.5)] {
+            let way = part(t, start, start + 0.95)
+            guard way > 0, way < 1 else { continue }
+            let along = mix(-0.1, 1.1, soft(way)), x = size.width * (up ? along : 1 - along)
+            let half = size.width * 0.16 * sin(.pi * way) + 1, y = middle.y + (up ? -234 : 234)
+            let from = CGPoint(x: x - half, y: y), to = CGPoint(x: x + half, y: y)
+            let light = Gradient(stops: [
+                .init(color: Tint.cyan.color(0), location: 0), .init(color: Tint.cyan.color(), location: 0.3),
+                .init(color: Tint.blue.color(), location: 0.7), .init(color: Tint.blue.color(0), location: 1),
+            ])
+            context.stroke(shape([from, to], closed: false), with: .linearGradient(light, startPoint: from, endPoint: to), lineWidth: 2.4)
         }
     }
 
-    private func draw(_ block: Block, _ context: GraphicsContext, _ size: CGSize, _ t: Double, _ from: (x: Double, y: Double, z: Double)) {
-        let step = size.width * 0.72 / Double(columns), textY = size.height * 0.2
-        let way = Self.part(t, block.start, block.start + block.length)
-        let s = Self.overshoot(way)
-        let a = (1 - s) * (1 - s), b = 2 * s * (1 - s), c = s * s
-        let x = a * from.x + b * block.sideX * size.width * 0.75 + c * block.x * step
-        let y = a * from.y + b * block.sideY * size.height * 0.9 + c * (textY + block.y * step)
-        let z = a * from.z - b * block.near * focus
-        place(x, y, z, block.turnX * (1 - s), block.turnY * (1 - s))
+    /// The middle of the icon when the name stands beside it.
+    private var side: Double {
+        let last = letters[letters.count - 1]
+        return middle.x - (tile + gap + (last.x + last.width) * font) / 2 + tile / 2
+    }
 
-        let wave = t - Self.sweep - (block.x / Double(columns) + 0.5) * 0.4
-        let shine = max(0, min(1 - abs(wave - 0.08) / 0.12, 1))
-        let color = block.color.to(.cyan, Self.smooth(Self.part(wave, 0, 0.16))).to(.white, shine)
-        let half = step * 0.46 * (0.3 + 0.7 * Self.part(way, 0, 0.3)) * (1 + 0.25 * shine)
-        for side in sides(half, half, half, front: true) {
-            let lit = side.light > 0.6 ? color.to(.white, (side.light - 0.6) * 0.8) : Tint.black.to(color, min(0.25 + side.light * 1.25, 1))
-            context.fill(shape(side.corners), with: .color(lit.color()))
+    private func iconX(_ t: Double) -> Double { mix(middle.x, side, soft(part(t, Self.slide, Self.slid))) }
+
+    private func name(_ context: GraphicsContext, _ t: Double, _ night: Bool) {
+        guard t > Self.slide else { return }
+        let left = side + tile / 2 + gap, icon = iconX(t)
+        for (index, letter) in letters.enumerated() {
+            // The last letter leaves first, so that the others do not run through it.
+            let late = Self.slide + 0.04 + 0.0165 * Double(letters.count - 1 - index)
+            let out = braking(part(t, late, late + 0.71))
+            let order = 0.03 * Double(index)
+            let dry = part(t, Self.slide + 0.35 + order, Self.slide + 0.8 + order)
+            let wave = smooth(max(0, 1 - abs(t - Self.shine - 0.028 * Double(index) - 0.1) / 0.13))
+            var tint = Tint.cyan.to(night ? Tint(0x5C9DFF) : .blue, min(2 * dry, 1))
+            tint = tint.to(night ? .white : .ink, max(0, 2 * dry - 1)).to(.cyan, 0.9 * wave)
+            var place = context
+            place.translateBy(x: mix(icon - letter.width * font / 2, left + letter.x * font, out), y: middle.y + font * 0.355 - 9 * wave)
+            place.scaleBy(x: font, y: font)
+            place.fill(letter.shape, with: .color(tint.color(min(1, 3 * out))))
         }
-        // Reflection on the floor.
-        guard way == 1 else { return }
-        let bottom = middle.y + textY + step * 2.9, top = 2 * bottom - (middle.y + y) - half
-        let alpha = 0.16 * max(0, min(1 - (top - bottom) / (step * 5), 1))
-        context.fill(Path(CGRect(x: middle.x + x - half, y: top, width: half * 2, height: half * 2)), with: .color(color.color(alpha)))
+    }
+
+    /// The dark room, which folds into the icon.
+    private func icon(_ context: GraphicsContext, _ t: Double, _ night: Bool) {
+        let way = part(t, Self.fold, Self.folded), folded = way < 1 ? braking(1.05 * way) : 1
+        // It swings a little after the fall.
+        let swing = part(t, Self.fold + 0.14, Self.fold + 0.62)
+        let beat = 1 - 0.13 * sin(2 * .pi * swing) * pow(1 - swing, 1.2)
+        let w = mix(size.width * 1.02, tile, folded) * beat, h = mix(size.height * 1.02, tile, folded) * beat
+        let at = CGPoint(x: iconX(t), y: middle.y)
+        let corner = tile * 0.23 * beat * min(1, 1.3 * folded)
+        for step in 1...6 {
+            let grow = Double(step) * 8.6
+            let shadow = CGRect(x: at.x - w / 2 - 0.4 * grow, y: at.y - h / 2 - 0.2 * grow + 9.4, width: w + 0.8 * grow, height: h + 0.9 * grow)
+            let dark = night ? Tint.black.color(0.06) : Tint(0x06343F).color(0.035)
+            context.fill(Path(roundedRect: shadow, cornerRadius: corner + 0.4 * grow, style: .continuous), with: .color(dark))
+        }
+
+        let box = Path(roundedRect: CGRect(x: at.x - w / 2, y: at.y - h / 2, width: w, height: h), cornerRadius: corner, style: .continuous)
+        var inside = context
+        inside.clip(to: box)
+        inside.fill(box, with: .color(Tint.room.to(.black, way).color()))
+        glow(inside, at, size.width * 0.55, .lamp, 0.55 * (1 - way))
+
+        let zoom = mix(drawn, small, folded) * beat
+        var logo = Path()
+        for line in lines {
+            // The front is a closed line.
+            let closed = line.points.first == line.points.last
+            logo.addLines(closed ? line.points.dropLast() : line.points)
+            if closed { logo.closeSubpath() }
+        }
+        var place = inside
+        place.translateBy(x: at.x, y: at.y)
+        place.scaleBy(x: zoom, y: zoom)
+        place.stroke(logo, with: shading(.zero, 1, 1, folded), style: StrokeStyle(lineWidth: mix(17, 24, folded), lineCap: .square, lineJoin: .miter))
+
+        let gleam = part(t, Self.shine - 0.25, Self.shine + 0.3)
+        if gleam > 0, gleam < 1 {
+            let x = at.x + mix(-tile, tile, gleam)
+            let light = Gradient(colors: [.white.opacity(0), .white.opacity(0.42), .white.opacity(0)])
+            let from = CGPoint(x: x - 0.35 * tile, y: at.y - 0.12 * tile), to = CGPoint(x: x + 0.35 * tile, y: at.y + 0.12 * tile)
+            inside.fill(box, with: .linearGradient(light, startPoint: from, endPoint: to))
+        }
+        if night { context.stroke(box, with: .color(.white.opacity(0.18 * folded)), lineWidth: 2) }
     }
 }
