@@ -253,6 +253,9 @@ func gamesTests() {
         // With the other setting the engine would leave pictures unpacked.
         equal(["MADEIRA_DXMT_BC_ASTC", "MADEIRA_DXMT_ASTC_CLAMP", "DXMT_CONFIG"].map { packed.environment[$0] }, ["1", "1", nil])
         equal(plan(4 * gb, engine: .unreal).environment["DXMT_CONFIG"], "d3d11.mipClampBC=2")
+        // An Unreal game does not ask the video chip without a pause; other games are left as they are.
+        equal(packed.environment["MADEIRA_D3D11_GETDATA_PARK"], "2")
+        equal(plan(gb, engine: .unity).environment["MADEIRA_D3D11_GETDATA_PARK"], nil)
         equal(plan(gb, .x86, engine: .unreal).settings["swap-mb"], nil)
         // The iPhone must not run out of storage.
         equal([3, 4, 6, 100].map { plan(4 * gb, free: $0 * gb).settings["swap-mb"] }, [nil, "1024", "3072", "8192"])

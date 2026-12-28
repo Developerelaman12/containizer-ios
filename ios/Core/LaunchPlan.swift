@@ -96,6 +96,16 @@ struct LaunchPlan: Equatable {
         case .unreal:
             environment["MADEIRA_VCRT_ARM64_KEY"] = "1"
             environment["MADEIRA_VCRT_X64_KEY"] = "1"
+            // While the video chip draws, such a game asks "is it ready?" without a pause: 48 thousand times for one frame
+            // of Drunken Goddess, which kept a thread of the processor busy for nothing and the iPhone warm. Now the question
+            // sleeps until the answer is there, half a millisecond at most. The authors of the engine switch this on for a
+            // dozen games of Unreal by name.
+            environment["MADEIRA_D3D11_GETDATA_PARK"] = "2"
+            // While the video chip draws, such a game asks "is it ready?" without a pause: 48 thousand times for one frame
+            // of Drunken Goddess, which kept a thread of the processor busy for nothing and the iPhone warm. Now the question
+            // sleeps until the answer is there, half a millisecond at most. The authors of the engine switch this on for a
+            // dozen games of Unreal by name.
+            environment["MADEIRA_D3D11_GETDATA_PARK"] = "2"
         default: break
         }
         // Unreal packs its files, so a game of it needs much more memory than they show: one of less than 2 GB took 4 GB.
