@@ -109,11 +109,15 @@ final class Tour: XCTestCase {
         let no = app.buttons["Not Now"].firstMatch
         if no.waitForExistence(timeout: 10) { no.tap() }
         try write("111111", in: app.textFields.firstMatch)
-        // On a slow Mac it comes later and lies over the button.
+        // On a slow Mac it comes later, even between the look at the button and the touch.
         let done = app.buttons["Готово"].firstMatch
         try wait(for: done)
-        if !done.isHittable, no.waitForExistence(timeout: 30) { no.tap() }
-        try tap("Готово")
+        let wrong = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Код не подошёл")).firstMatch
+        for _ in 0..<6 where !wrong.exists {
+            if no.exists { no.tap() }
+            if done.exists, done.isHittable { done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            if wrong.waitForExistence(timeout: 10) { break }
+        }
         try see("Код не подошёл", "a wrong code")
         try write("123456", in: app.textFields.firstMatch)
         try tap("Готово")
