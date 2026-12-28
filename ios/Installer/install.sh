@@ -10,10 +10,10 @@ ipa=
 folder="$HOME/Documents/containizer"
 mkdir -p "$folder"
 rm -f "$folder/containizer.py" "$folder/page.html" "$folder/siboot.zip"
-echo "Containizer: загружаю установщик…"
+echo "Containizer: загружаю установщик… / loading the installer…"
 curl -fsSL "$ours/containizer.py" -o "$folder/containizer.py"
 curl -fsSL "$ours/page.html" -o "$folder/page.html"
 curl -fsSL "https://raw.githubusercontent.com/$siboot/$version/ashell/bin/siboot.zip" -o "$folder/siboot.zip"
 [ -f "$folder/siboot.zip" ] || curl -fsSL "https://cdn.jsdelivr.net/gh/$siboot@$version/ashell/bin/siboot.zip" -o "$folder/siboot.zip"
-[ -f "$folder/containizer.py" ] || echo "Не загрузилось. Проверьте интернет и нажмите «Установить» ещё раз."
+[ -f "$folder/containizer.py" ] || echo "Не загрузилось. Проверьте интернет и нажмите «Установить» ещё раз. / Not loaded. Check the internet and tap “Install” again."
 [ -f "$folder/containizer.py" ] && python3 "$folder/containizer.py" $ipa

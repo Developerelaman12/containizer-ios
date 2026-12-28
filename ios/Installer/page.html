@@ -8,7 +8,7 @@ h1{margin:0;font-size:29px;line-height:1.15}h2{margin:0;font-size:20px;line-heig
 .soft{color:var(--quiet);font-size:15px}
 section{display:grid;gap:12px;padding:18px;border-radius:20px;background:#ffffff12}
 button{min-height:54px;padding:10px 18px;border:0;border-radius:16px;background:var(--pink);color:#1b0626;font:inherit;font-weight:700;line-height:1.2}
-button.two{background:#ffffff1f;color:#fff}button:disabled{opacity:.4}
+button.two{background:#ffffff1f;color:#fff}button.tongue{justify-self:end;min-height:44px;padding:0 14px;background:none;color:var(--cyan);font-size:15px}button:disabled{opacity:.4}
 input{width:100%;min-height:52px;padding:0 14px;border:1px solid #ffffff40;border-radius:14px;background:#0a0320;color:#fff;font:inherit;font-size:17px}
 label{display:grid;gap:6px;font-size:15px;color:var(--quiet)}
 .code{font:700 52px/1.1 ui-monospace,monospace;letter-spacing:.06em;color:var(--cyan)}
@@ -20,9 +20,15 @@ label{display:grid;gap:6px;font-size:15px;color:var(--quiet)}
 details{font-size:14px;color:var(--quiet);overflow-wrap:anywhere}
 @keyframes turn{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.now i{animation:none!important}}
 video{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
-</style><main id="page"><h1>Containizer</h1><p>Открываю…</p></main><video muted playsinline webkit-playsinline></video><script>
+</style><main id="page"><h1>Containizer</h1><p>…</p></main><video muted playsinline webkit-playsinline></video><script>
 const links = {/*links*/};
 const box = document.getElementById("page");
+
+/* Both languages stand side by side. The page begins in that of the iPhone, a button on the first screen changes it. */
+let english = !/^(ru|be|kk|ky|tg|uz)\b/i.test(navigator.language);
+const t = (russian, english_) => english ? english_ : russian;
+const speak = () => document.documentElement.lang = t("ru", "en");
+speak();
 let state, shown, vpn = false, wish = null, trouble = "", lost = 0, turn = Promise.resolve();
 
 const safe = text => String(text ?? "").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -41,9 +47,9 @@ const paired = () => !state?.pairing && state?.question?.kind !== "pairing";
 function paint() {
   const code = state?.pairing?.code, said = (size, y, text, color) => { pen.font = `700 ${size}px -apple-system,system-ui,sans-serif`; pen.fillStyle = color; pen.fillText(text, 320, y); };
   pen.fillStyle = "#10052f"; pen.fillRect(0, 0, 640, 360); pen.textAlign = "center";
-  if (code) { said(34, 90, "Код для siboot", "#cbbcdc"); said(118, 220, digits(code), "#1fe3ff"); }
-  else if (wanted && paired()) { said(48, 150, "Готово", "#1fe3ff"); said(34, 220, "Вернитесь в a‑Shell mini", "#fff"); }
-  else { said(40, 120, "Режим разработчика", "#fff"); said(40, 180, "→ внизу siboot", "#ff6bb0"); said(28, 250, "Здесь появится код", "#cbbcdc"); }
+  if (code) { said(34, 90, t("Код для siboot", "Code for siboot"), "#cbbcdc"); said(118, 220, digits(code), "#1fe3ff"); }
+  else if (wanted && paired()) { said(48, 150, t("Готово", "Done"), "#1fe3ff"); said(34, 220, t("Вернитесь в a‑Shell mini", "Go back to a‑Shell mini"), "#fff"); }
+  else { said(40, 120, t("Режим разработчика", "Developer Mode"), "#fff"); said(40, 180, t("→ внизу siboot", "→ siboot at the bottom"), "#ff6bb0"); said(28, 250, t("Здесь появится код", "The code appears here"), "#cbbcdc"); }
   // A still picture stops the video.
   pen.fillStyle = "#ff6bb0"; pen.fillRect((Date.now() / 8) % 640, 340, 60, 6);
 }
@@ -67,25 +73,25 @@ setInterval(() => {
 }, 250);
 
 /* What siboot says, in the words of a player. The rest is shown as it is. */
-const words = [
-  [/Developer Mode is off/, "Включите режим разработчика: Настройки → Конфиденциальность и безопасность → Режим разработчика. iPhone перезагрузится. Потом нажмите «Установить» на сайте ещё раз."],
-  [/-29004|anisette|refused every client/, "Apple сейчас не пускает установщик. С вашим Apple ID и паролем всё в порядке. Подождите несколько минут и попробуйте ещё раз."],
-  [/turned the sign-in down/, "Apple не узнаёт этот Apple ID. Проверьте адрес почты."],
-  [/rejected the email or password/, "Почта или пароль не подошли. Если они верные, подождите: после многих попыток Apple на время закрывает вход."],
-  [/locked this Apple Account/, "Apple закрыла этот Apple ID для безопасности. Откройте его на iforgot.apple.com и попробуйте снова."],
-  [/could not send a verification code/, "Apple не смогла прислать код. Подождите и попробуйте ещё раз."],
-  [/no internet connection|can't reach Apple|Offline/, "Нет связи с Apple. Проверьте интернет и попробуйте ещё раз."],
-  [/mobile data|needs Wi-Fi|Join Wi-Fi/i, "Первый раз нужен Wi-Fi: без него iPhone не увидит установщик. Подойдёт любой, даже раздача с другого телефона."],
-  [/another app answers it/, "VPN занят другой программой. Закройте SideStore и SideInstaller и попробуйте снова."],
-  [/Loopback|reach this iPhone|lost before installing|stopped answering/, "iPhone не ответил сам себе. Проверьте, что VPN в Clash Mi включён, и попробуйте ещё раз."],
-  [/Nothing was revoked/, "Установка остановлена, старый сертификат на месте."],
-  [/that code|Pairing/i, "Не получилось связаться с iPhone. Попробуйте ещё раз и введите код без спешки."],
-  [/isn't an IPA|download|404/i, "Containizer не загрузился. Проверьте интернет и попробуйте ещё раз."],
-  [/too many|maximum number|limit of 3/i, "С бесплатным Apple ID можно держать только 3 такие программы. Удалите одну и попробуйте снова."],
+const words = () => [
+  [/Developer Mode is off/, t("Включите режим разработчика: Настройки → Конфиденциальность и безопасность → Режим разработчика. iPhone перезагрузится. Потом нажмите «Установить» на сайте ещё раз.", "Turn on Developer Mode: Settings → Privacy & Security → Developer Mode. The iPhone restarts. Then tap “Install” on the website again.")],
+  [/-29004|anisette|refused every client/, t("Apple сейчас не пускает установщик. С вашим Apple ID и паролем всё в порядке. Подождите несколько минут и попробуйте ещё раз.", "Apple does not let the installer in right now. Your Apple ID and password are fine. Wait a few minutes and try again.")],
+  [/turned the sign-in down/, t("Apple не узнаёт этот Apple ID. Проверьте адрес почты.", "Apple does not know this Apple ID. Check the email address.")],
+  [/rejected the email or password/, t("Почта или пароль не подошли. Если они верные, подождите: после многих попыток Apple на время закрывает вход.", "Wrong email or password. If they are right, wait: after many attempts Apple blocks signing in for a while.")],
+  [/locked this Apple Account/, t("Apple закрыла этот Apple ID для безопасности. Откройте его на iforgot.apple.com и попробуйте снова.", "Apple has locked this Apple ID for safety. Unlock it at iforgot.apple.com and try again.")],
+  [/could not send a verification code/, t("Apple не смогла прислать код. Подождите и попробуйте ещё раз.", "Apple could not send a code. Wait and try again.")],
+  [/no internet connection|can't reach Apple|Offline/, t("Нет связи с Apple. Проверьте интернет и попробуйте ещё раз.", "Cannot reach Apple. Check the internet and try again.")],
+  [/mobile data|needs Wi-Fi|Join Wi-Fi/i, t("Первый раз нужен Wi-Fi: без него iPhone не увидит установщик. Подойдёт любой, даже раздача с другого телефона.", "The first time needs Wi-Fi: without it the iPhone does not see the installer. Any will do, even a hotspot of another phone.")],
+  [/another app answers it/, t("VPN занят другой программой. Закройте SideStore и SideInstaller и попробуйте снова.", "Another app uses the VPN. Close SideStore and SideInstaller and try again.")],
+  [/Loopback|reach this iPhone|lost before installing|stopped answering/, t("iPhone не ответил сам себе. Проверьте, что VPN в Clash Mi включён, и попробуйте ещё раз.", "The iPhone did not answer itself. Check that the VPN in Clash Mi is on and try again.")],
+  [/Nothing was revoked/, t("Установка остановлена, старый сертификат на месте.", "The installation was stopped, the old certificate is still there.")],
+  [/that code|Pairing/i, t("Не получилось связаться с iPhone. Попробуйте ещё раз и введите код без спешки.", "Could not pair with the iPhone. Try again and take your time with the code.")],
+  [/isn't an IPA|download|404/i, t("Containizer не загрузился. Проверьте интернет и попробуйте ещё раз.", "Containizer was not downloaded. Check the internet and try again.")],
+  [/too many|maximum number|limit of 3/i, t("С бесплатным Apple ID можно держать только 3 такие программы. Удалите одну и попробуйте снова.", "A free Apple ID allows only 3 such apps. Delete one and try again.")],
 ];
-const plain = text => (words.find(([sign]) => sign.test(text)) ?? [, "Не получилось. Попробуйте ещё раз."])[1];
+const plain = text => (words().find(([sign]) => sign.test(text)) ?? [, t("Не получилось. Попробуйте ещё раз.", "That did not work. Try again.")])[1];
 
-const names = [["get", "Загрузка"], ["link", "Связь с iPhone"], ["apple", "Apple ID"], ["sign", "Подпись"], ["put", "Установка"]];
+const names = () => [["get", t("Загрузка", "Download")], ["link", t("Связь с iPhone", "Pairing with the iPhone")], ["apple", "Apple ID"], ["sign", t("Подпись", "Signing")], ["put", t("Установка", "Installation")]];
 const part = { network: "link", pair: "link", connect: "link", signin: "apple", download: "apple", sign: "sign", install: "put", finish: "put" };
 function step() {
   if (!state.run.running) return "get";
@@ -93,56 +99,56 @@ function step() {
   return part[now?.key] ?? "put";
 }
 function list() {
-  const at = names.findIndex(([key]) => key === step());
-  return `<ul class="steps">${names.map(([, name], i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}"><i></i>${name}</li>`).join("")}</ul>`;
+  const at = names().findIndex(([key]) => key === step());
+  return `<ul class="steps">${names().map(([, name], i) => `<li class="${i < at ? "done" : i === at ? "now" : ""}"><i></i>${name}</li>`).join("")}</ul>`;
 }
-const vpnCard = `<section><h2>Включите VPN</h2><p class="soft">Он нужен, чтобы iPhone мог обратиться сам к себе. Ваш интернет работает как обычно.</p>
-<button data-open="shop" class="two">1. Скачать Clash Mi</button><button data-open="settings" class="two">2. Добавить настройку</button><button data-open="on">3. Включить</button>
-<p class="soft">После каждой кнопки возвращайтесь в a‑Shell mini.</p></section>`;
+const vpnCard = () => `<section><h2>${t(`Включите VPN`, `Turn on the VPN`)}</h2><p class="soft">${t(`Он нужен, чтобы iPhone мог обратиться сам к себе. Ваш интернет работает как обычно.`, `It lets the iPhone talk to itself. Your internet works as usual.`)}</p>
+<button data-open="shop" class="two">${t(`1. Скачать Clash Mi`, `1. Get Clash Mi`)}</button><button data-open="settings" class="two">${t(`2. Добавить настройку`, `2. Add the profile`)}</button><button data-open="on">${t(`3. Включить`, `3. Turn it on`)}</button>
+<p class="soft">${t(`После каждой кнопки возвращайтесь в a‑Shell mini.`, `Come back to a‑Shell mini after each button.`)}</p></section>`;
 
 const asleep = q => /^Airplane Mode is on/.test(q.waiting ?? "");
 function question(q) {
-  const cancel = `<button class="two" data-stop>Отмена</button>`;
-  if (q.kind === "loopback") return vpnCard + cancel;
-  if (q.kind === "pairing") return `<section><h2>Свяжите iPhone с установщиком</h2><ol><li>Нажмите «Начать».</li>
-<li>Откройте Настройки → Конфиденциальность и безопасность → Режим разработчика.</li><li>Внизу коснитесь <b>siboot</b>. Введите пароль iPhone, потом код из маленького окна поверх настроек.</li><li>Вернитесь сюда.</li></ol>
-<p class="soft">Это нужно один раз. Этим же ключом Containizer потом запускает игры.</p>
-<button data-say="true">Начать</button></section>`;
-  if (q.kind === "signin") return `<form><section><h2>Войдите в Apple ID</h2><p class="soft">Он подпишет Containizer, а потом поможет ему продлевать себя каждые 7 дней. Пароль уходит только в Apple и нигде не сохраняется.</p>
-<label>Почта или телефон<input name="email" type="email" autocomplete="username" autocapitalize="off" required value="${safe(q.email)}"></label>
-<label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><button>Войти</button>${cancel}</section></form>`;
-  if (q.kind === "code") return `<form><section><h2>Код от Apple</h2><p class="soft">Он пришёл на ваши устройства или в SMS.</p>
-<label>Шесть цифр<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label><button>Дальше</button>
-${q.options.map(option => { const [value, label] = option.split("\t"); return `<button type="button" class="two" data-pick="${safe(value)}">${safe(label.replace(/^Text /, "SMS на ").replace(/^Call /, "Позвонить на ")
-    .replace("Send it to my Apple devices", "Показать на моих устройствах Apple").replace("Send the code again", "Прислать ещё раз"))}</button>`; }).join("")}</section></form>`;
-  if (q.kind === "choice" && /certificate/.test(q.title)) return `<section><h2>Нет места для сертификата</h2><p>У бесплатного Apple ID место только для одного. Если освободить его, программы, которые поставлены с ним, перестанут открываться, пока их не подпишут снова.</p>
-${q.options.map(o => `<button class="two" data-pick="${safe(o)}">${/^Don.t revoke/.test(o) ? "Ничего не трогать" : safe(o.replace(/^Revoke /, "Освободить: ").replace(", until ", ", до "))}</button>`).join("")}</section>`;
-  if (q.kind === "choice") return `<section><h2>${/team/.test(q.title) ? "Чем подписать?" : safe(q.title)}</h2><p class="soft">${/team/.test(q.title) ? "С бесплатной программа работает 7 дней и продлевается сама, с платной год." : safe(q.message)}</p>
-${q.options.map(o => `<button class="two" data-pick="${safe(o)}">${safe(o.replace(/^Free/, "Бесплатная").replace(/^Paid/, "Платная"))}</button>`).join("")}</section>`;
+  const cancel = `<button class="two" data-stop>${t(`Отмена`, `Cancel`)}</button>`;
+  if (q.kind === "loopback") return vpnCard() + cancel;
+  if (q.kind === "pairing") return `<section><h2>${t(`Свяжите iPhone с установщиком`, `Pair the iPhone with the installer`)}</h2><ol><li>${t(`Нажмите «Начать».`, `Tap “Begin”.`)}</li>
+<li>${t(`Откройте Настройки → Конфиденциальность и безопасность → Режим разработчика.`, `Open Settings → Privacy & Security → Developer Mode.`)}</li><li>${t(`Внизу коснитесь <b>siboot</b>. Введите пароль iPhone, потом код из маленького окна поверх настроек.`, `Tap <b>siboot</b> at the bottom. Enter the passcode of the iPhone, then the code from the small window over Settings.`)}</li><li>${t(`Вернитесь сюда.`, `Come back here.`)}</li></ol>
+<p class="soft">${t(`Это нужно один раз. Этим же ключом Containizer потом запускает игры.`, `This is needed only once. Containizer later starts games with the same key.`)}</p>
+<button data-say="true">${t(`Начать`, `Begin`)}</button></section>`;
+  if (q.kind === "signin") return `<form><section><h2>${t(`Войдите в Apple ID`, `Sign in to Apple ID`)}</h2><p class="soft">${t(`Он подпишет Containizer, а потом поможет ему продлевать себя каждые 7 дней. Пароль уходит только в Apple и нигде не сохраняется.`, `It signs Containizer and later helps it renew itself every 7 days. The password goes only to Apple and is not kept anywhere.`)}</p>
+<label>${t(`Почта или телефон`, `Email or phone`)}<input name="email" type="email" autocomplete="username" autocapitalize="off" required value="${safe(q.email)}"></label>
+<label>${t(`Пароль`, `Password`)}<input name="password" type="password" autocomplete="current-password" required></label><button>${t(`Войти`, `Sign in`)}</button>${cancel}</section></form>`;
+  if (q.kind === "code") return `<form><section><h2>${t(`Код от Apple`, `Code from Apple`)}</h2><p class="soft">${t(`Он пришёл на ваши устройства или в SMS.`, `It came to your devices or by SMS.`)}</p>
+<label>${t(`Шесть цифр`, `Six digits`)}<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label><button>${t(`Дальше`, `Next`)}</button>
+${q.options.map(option => { const [value, label] = option.split("\t"); return `<button type="button" class="two" data-pick="${safe(value)}">${safe(label.replace(/^Text /, t("SMS на ", "SMS to ")).replace(/^Call /, t("Позвонить на ", "Call "))
+    .replace("Send it to my Apple devices", t("Показать на моих устройствах Apple", "Show it on my Apple devices")).replace("Send the code again", t("Прислать ещё раз", "Send it again")))}</button>`; }).join("")}</section></form>`;
+  if (q.kind === "choice" && /certificate/.test(q.title)) return `<section><h2>${t(`Нет места для сертификата`, `No room for the certificate`)}</h2><p>${t(`У бесплатного Apple ID место только для одного. Если освободить его, программы, которые поставлены с ним, перестанут открываться, пока их не подпишут снова.`, `A free Apple ID has room for only one. If you free it up, the apps installed with it stop opening until they are signed again.`)}</p>
+${q.options.map(o => `<button class="two" data-pick="${safe(o)}">${/^Don.t revoke/.test(o) ? t("Ничего не трогать", "Leave it as it is") : safe(o.replace(/^Revoke /, t("Освободить: ", "Free up: ")).replace(", until ", t(", до ", ", until ")))}</button>`).join("")}</section>`;
+  if (q.kind === "choice") return `<section><h2>${/team/.test(q.title) ? t("Чем подписать?", "Sign with which one?") : safe(q.title)}</h2><p class="soft">${/team/.test(q.title) ? t("С бесплатной программа работает 7 дней и продлевается сама, с платной год.", "With the free one the app works for 7 days and renews itself, with the paid one for a year.") : safe(q.message)}</p>
+${q.options.map(o => `<button class="two" data-pick="${safe(o)}">${safe(o.replace(/^Free/, t("Бесплатная", "Free")).replace(/^Paid/, t("Платная", "Paid")))}</button>`).join("")}</section>`;
   const room = /uses (\d+) of your (\d+)/.exec(q.message);
-  if (room) return `<section><h2>Занять место для программы?</h2><p>Apple даёт бесплатному Apple ID 10 мест в неделю. Containizer займёт ${room[1]}, осталось ${room[2]}.</p><button data-say="true">Установить</button>${cancel}</section>`;
-  if (q.stage === "offer") return `<section><h2>Вы на мобильном интернете</h2><p>Можно и так. Пока установщик подключается к iPhone, понадобится авиарежим. Я скажу, когда его включить и когда выключить.</p><button data-say="true">Продолжить</button>${cancel}</section>`;
-  if (/^airplane/.test(q.stage)) return `<section><h2>${q.stage === "airplane_on" ? "Включите" : "Выключите"} авиарежим</h2><ol><li>Проведите вниз от правого верхнего угла экрана.</li>
-<li>Нажмите на самолёт.${q.stage === "airplane_on" ? " Wi-Fi не включайте." : ""}</li><li>Вернитесь сюда. Дальше всё само.</li></ol>${asleep(q) ? `<p>Авиарежим есть, но VPN выключился.</p><button data-open="on">Включить VPN</button>` : ""}${cancel}</section>`;
-  if (q.kind === "connection") return `<section><h2>Подключитесь к Wi-Fi</h2><p>На мобильном интернете iPhone не разрешает установку. Подойдёт любой Wi-Fi, даже раздача с другого телефона.</p>${cancel}</section>`;
-  return `<section><h2>${safe(q.title)}</h2><p>${safe(q.message)}</p>${(q.steps ?? []).length ? `<ol>${q.steps.map(s => `<li>${safe(s)}</li>`).join("")}</ol>` : ""}<button data-say="true">Дальше</button>${cancel}</section>`;
+  if (room) return `<section><h2>${t(`Занять место для программы?`, `Use a place for the app?`)}</h2><p>${t(`Apple даёт бесплатному Apple ID 10 мест в неделю. Containizer займёт ${room[1]}, осталось ${room[2]}.`, `Apple gives a free Apple ID 10 places a week. Containizer takes ${room[1]}, ${room[2]} are left.`)}</p><button data-say="true">${t(`Установить`, `Install`)}</button>${cancel}</section>`;
+  if (q.stage === "offer") return `<section><h2>${t(`Вы на мобильном интернете`, `You are on mobile data`)}</h2><p>${t(`Можно и так. Пока установщик подключается к iPhone, понадобится авиарежим. Я скажу, когда его включить и когда выключить.`, `That works too. While the installer connects to the iPhone, Airplane Mode is needed. I tell you when to turn it on and off.`)}</p><button data-say="true">${t(`Продолжить`, `Continue`)}</button>${cancel}</section>`;
+  if (/^airplane/.test(q.stage)) return `<section><h2>${q.stage === "airplane_on" ? t("Включите", "Turn on") : t("Выключите", "Turn off")} ${t(`авиарежим`, `Airplane Mode`)}</h2><ol><li>${t(`Проведите вниз от правого верхнего угла экрана.`, `Swipe down from the top right corner of the screen.`)}</li>
+<li>${t(`Нажмите на самолёт.`, `Tap the airplane.`)}${q.stage === "airplane_on" ? t(" Wi-Fi не включайте.", " Do not turn on Wi-Fi.") : ""}</li><li>${t(`Вернитесь сюда. Дальше всё само.`, `Come back here. The rest happens by itself.`)}</li></ol>${asleep(q) ? `<p>${t(`Авиарежим есть, но VPN выключился.`, `Airplane Mode is on, but the VPN has turned off.`)}</p><button data-open="on">${t(`Включить VPN`, `Turn on the VPN`)}</button>` : ""}${cancel}</section>`;
+  if (q.kind === "connection") return `<section><h2>${t(`Подключитесь к Wi-Fi`, `Connect to Wi-Fi`)}</h2><p>${t(`На мобильном интернете iPhone не разрешает установку. Подойдёт любой Wi-Fi, даже раздача с другого телефона.`, `The iPhone does not allow the installation on mobile data. Any Wi-Fi will do, even a hotspot of another phone.`)}</p>${cancel}</section>`;
+  return `<section><h2>${safe(q.title)}</h2><p>${safe(q.message)}</p>${(q.steps ?? []).length ? `<ol>${q.steps.map(s => `<li>${safe(s)}</li>`).join("")}</ol>` : ""}<button data-say="true">${t(`Дальше`, `Next`)}</button>${cancel}</section>`;
 }
 
 function screen() {
   const { run, task, pairing } = state, q = state.question;
-  if (run.done) return ["done", `<h1>Containizer установлен</h1><p>Он на главном экране, рядом с другими программами.</p>
-${run.done.trust ? `<section><h2>Если iPhone не даёт его открыть</h2><p>Настройки → Основные → VPN и управление устройством → ваш Apple ID → «Доверять».</p></section>` : ""}<button data-do="quit" class="two">Закрыть установщик</button>`];
-  if (q) return [`q${q.id}${asleep(q)}`, `<h1>Установка</h1>${question(q)}${list()}`];
-  if (pairing) return [`pair${pairing.code}${pairing.left}${floating}`, `<h1>Установка</h1><section>${pairing.code
-    ? `<h2>Введите этот код в настройках</h2><p class="code">${safe(digits(pairing.code))}</p>`
-    : `<h2>${"left" in pairing ? "Код не подошёл, сейчас будет новый" : "Жду вас в настройках"}</h2><p>Настройки → Конфиденциальность и безопасность → Режим разработчика → внизу <b>siboot</b>.</p>`}
-${floating ? "" : `<p class="soft">Без маленького окна с кодом iPhone остановит установщик, как только вы уйдёте в настройки.</p><button data-float>Показать окно с кодом</button>`}<button class="two" data-stop>Отмена</button></section>${list()}`];
-  if (run.running || task?.running || wish) return [`work${step()}`, `<h1>Установка</h1>${list()}<div class="bar"><b></b></div><p class="soft">Не закрывайте a‑Shell mini.</p>`];
+  if (run.done) return ["done", `<h1>${t(`Containizer установлен`, `Containizer is installed`)}</h1><p>${t(`Он на главном экране, рядом с другими программами.`, `It is on the Home Screen, beside your other apps.`)}</p>
+${run.done.trust ? `<section><h2>${t(`Если iPhone не даёт его открыть`, `If the iPhone does not let you open it`)}</h2><p>${t(`Настройки → Основные → VPN и управление устройством → ваш Apple ID → «Доверять».`, `Settings → General → VPN & Device Management → your Apple ID → “Trust”.`)}</p></section>` : ""}<button data-do="quit" class="two">${t(`Закрыть установщик`, `Close the installer`)}</button>`];
+  if (q) return [`q${q.id}${asleep(q)}`, `<h1>${t(`Установка`, `Installation`)}</h1>${question(q)}${list()}`];
+  if (pairing) return [`pair${pairing.code}${pairing.left}${floating}`, `<h1>${t(`Установка`, `Installation`)}</h1><section>${pairing.code
+    ? `<h2>${t(`Введите этот код в настройках`, `Enter this code in Settings`)}</h2><p class="code">${safe(digits(pairing.code))}</p>`
+    : `<h2>${"left" in pairing ? t("Код не подошёл, сейчас будет новый", "Wrong code, a new one is coming") : t("Жду вас в настройках", "Waiting for you in Settings")}</h2><p>${t(`Настройки → Конфиденциальность и безопасность → Режим разработчика → внизу <b>siboot</b>.`, `Settings → Privacy & Security → Developer Mode → <b>siboot</b> at the bottom.`)}</p>`}
+${floating ? "" : `<p class="soft">${t(`Без маленького окна с кодом iPhone остановит установщик, как только вы уйдёте в настройки.`, `Without the small window with the code the iPhone stops the installer as soon as you go to Settings.`)}</p><button data-float>${t(`Показать окно с кодом`, `Show the window with the code`)}</button>`}<button class="two" data-stop>${t(`Отмена`, `Cancel`)}</button></section>${list()}`];
+  if (run.running || task?.running || wish) return [`work${step()}`, `<h1>${t(`Установка`, `Installation`)}</h1>${list()}<div class="bar"><b></b></div><p class="soft">${t(`Не закрывайте a‑Shell mini.`, `Do not close a‑Shell mini.`)}</p>`];
   const wrong = trouble || run.error || task?.error;
-  if (wrong && !/cancelled\.$/.test(wrong)) return [`wrong${wrong}`, `<h1>Не получилось</h1><section><p>${plain(wrong)}</p>
-${/Developer Mode is off/.test(wrong) ? `<button class="two" data-do="devmode_show">Показать его в настройках</button>` : ""}<button data-go>Попробовать ещё раз</button></section><details><summary>Подробности</summary>${safe(wrong)}</details>`];
-  return [`start${vpn}`, `<h1>Containizer</h1><p>Компьютерные игры на вашем iPhone. Установка займёт несколько минут, компьютер не нужен.</p>
-${vpn ? `<ul class="steps"><li class="done"><i></i>VPN включён</li></ul>` : vpnCard}<button data-go ${vpn ? "" : "disabled"}>Установить</button>`];
+  if (wrong && !/cancelled\.$/.test(wrong)) return [`wrong${wrong}`, `<h1>${t(`Не получилось`, `That did not work`)}</h1><section><p>${plain(wrong)}</p>
+${/Developer Mode is off/.test(wrong) ? `<button class="two" data-do="devmode_show">${t(`Показать его в настройках`, `Show it in Settings`)}</button>` : ""}<button data-go>${t(`Попробовать ещё раз`, `Try again`)}</button></section><details><summary>${t(`Подробности`, `Details`)}</summary>${safe(wrong)}</details>`];
+  return [`start${vpn}${english}`, `<button class="tongue" data-tongue>${t("English", "Русский")}</button><h1>Containizer</h1><p>${t(`Компьютерные игры на вашем iPhone. Установка займёт несколько минут, компьютер не нужен.`, `PC games on your iPhone. The installation takes a few minutes and needs no computer.`)}</p>
+${vpn ? `<ul class="steps"><li class="done"><i></i>${t(`VPN включён`, `The VPN is on`)}</li></ul>` : vpnCard()}<button data-go ${vpn ? "" : "disabled"}>${t(`Установить`, `Install`)}</button>`];
 }
 
 function draw() {
@@ -188,7 +194,7 @@ async function lookOnce() {
     draw();
   } catch (error) {
     // iOS has stopped a‑Shell for a moment, or its window is closed.
-    if (++lost === 12) { shown = "lost"; box.innerHTML = "<h1>Установщик не отвечает</h1><p>Закройте a‑Shell mini и нажмите «Установить» на сайте ещё раз.</p>"; }
+    if (++lost === 12) { shown = "lost"; box.innerHTML = `<h1>${t(`Установщик не отвечает`, `The installer does not answer`)}</h1><p>${t(`Закройте a‑Shell mini и нажмите «Установить» на сайте ещё раз.`, `Close a‑Shell mini and tap “Install” on the website again.`)}</p>`; }
   }
 }
 async function lookAtVpn() {
@@ -200,10 +206,11 @@ box.addEventListener("click", event => {
   if (!b) return;
   if (d.open) act("open_url", { url: links[d.open] });
   else if ("go" in d) { trouble = ""; wish = "get"; act("dismiss").then(look); }
+  else if ("tongue" in d) { english = !english; speak(); draw(); }
   else if ("float" in d) float();
   else if (d.say) { if (state.question.kind === "pairing") float(); answer(true); }
   else if (d.pick) answer(d.pick);
-  else if (d.do === "quit") { act("quit"); over = true; box.innerHTML = "<h1>Готово</h1><p>a‑Shell mini можно закрыть. Приятной игры!</p>"; }
+  else if (d.do === "quit") { act("quit"); over = true; box.innerHTML = `<h1>${t(`Готово`, `Done`)}</h1><p>${t(`a‑Shell mini можно закрыть. Приятной игры!`, `You can close a‑Shell mini. Have fun!`)}</p>`; }
   else if (d.do) act(d.do);
   else if ("stop" in d) act("cancel").then(look);
 });

@@ -17,19 +17,24 @@ OURS = "https://raw.githubusercontent.com/Developerelaman12/containizer-ios/main
 IPA = "https://github.com/Developerelaman12/containizer-ios/releases/latest/download/Containizer.ipa"
 SAID = [
     (r"Local Network", "Разрешите доступ к локальной сети: он нужен, чтобы iPhone нашёл установщик. Если окно не появилось, "
-                       "включите его: Настройки → Конфиденциальность → Локальная сеть."),
-    (r"press Return", "Потом нажмите здесь ввод."),
-    (r"Still off", "Доступа всё ещё нет, без него установка не пройдёт."),
-    (r"Open this address", "Откройте этот адрес в браузере:"),
+                       "включите его: Настройки → Конфиденциальность → Локальная сеть.\n"
+                       "Allow access to the local network, so that the iPhone finds the installer. If you see no question, "
+                       "turn it on: Settings → Privacy & Security → Local Network."),
+    (r"press Return", "Потом нажмите здесь ввод.\nThen press Return here."),
+    (r"Still off", "Доступа всё ещё нет, без него установка не пройдёт.\nStill no access, and the installation needs it."),
+    (r"Open this address", "Откройте этот адрес в браузере / Open this address in the browser:"),
     (r"^http", None),
-    (r"can't serve", "Не получилось открыть страницу. Закройте a-Shell mini и попробуйте ещё раз."),
-    (r"runs in this window", "Установщик открыт. Не закрывайте это окно, пока Containizer не появится."),
-    (r"siboot closed", "Установщик закрыт."),
+    (r"can't serve", "Не получилось открыть страницу. Закройте a-Shell mini и попробуйте ещё раз.\n"
+                     "The page did not open. Close a-Shell mini and try again."),
+    (r"runs in this window", "Установщик открыт. Не закрывайте это окно, пока Containizer не появится.\n"
+                             "The installer is open. Keep this window until Containizer appears."),
+    (r"siboot closed", "Установщик закрыт. / The installer is closed."),
 ]
 
 
-def russian(text):
-    """What siboot says in its window, for the player. None: not for the player."""
+def plainly(text):
+    """What siboot says in its window, for the player. Which language the player speaks is not known here, so it is both.
+    None: not for the player."""
     plain = re.sub(r"\x1b\[[0-9;]*m", "", str(text))
     for sign, words in SAID:
         if re.search(sign, plain, re.I):
@@ -98,7 +103,7 @@ def share(app, handoff, install, flow, log):
 
 def main():
     if os.environ.get("TERM_PROGRAM") != "a-Shell":
-        print("Установщик работает в программе a-Shell mini на iPhone.")
+        print("Установщик работает в программе a-Shell mini на iPhone.\nThe installer runs in the app a-Shell mini on an iPhone.")
         return 1
     zipped = os.path.join(FOLDER, "siboot.zip")
     try:
@@ -107,7 +112,7 @@ def main():
     except OSError:
         whole = False
     if not whole or not os.path.exists(os.path.join(FOLDER, "page.html")):
-        print("Файлы загрузились не полностью. Проверьте интернет и нажмите «Установить» ещё раз.")
+        print("Файлы загрузились не полностью. Проверьте интернет и нажмите «Установить» ещё раз.\nThe files were not fully downloaded. Check the internet and tap “Install” again.")
         return 1
     ipa = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else IPA
     # a-Shell keeps the modules of the command before.
@@ -119,7 +124,7 @@ def main():
     from siboot.pairing import flow
 
     def say(text="", *_):
-        words = russian(text)
+        words = plainly(text)
         if words:
             print(words, flush=True)
 
@@ -129,7 +134,7 @@ def main():
     siboot.say = siboot.lines = say
     siboot.first_start = lambda: None
     share(app, handoff, install, flow, line)
-    print("Работает на siboot 2.5.0, автор Frizzle.", flush=True)
+    print("Работает на siboot 2.5.0, автор Frizzle. / Runs on siboot 2.5.0 by Frizzle.", flush=True)
     return siboot.main([], False, {})
 
 

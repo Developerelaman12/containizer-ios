@@ -138,8 +138,8 @@ def fits(path):
                 assert found, f"siboot has no {name}"
             assert given is None or [a.arg for a in found.args.args] == given, f"{name} takes something else"
         assert b"\nOPENABLE = (" in z.read("siboot/web.py")
-    assert containizer.russian("\x1b[1msiboot runs in this window.\x1b[0m").startswith("Установщик открыт")
-    assert containizer.russian("http://127.0.0.1:1/x/") == "http://127.0.0.1:1/x/" and containizer.russian("Type quit to close it") is None
+    assert containizer.plainly("\x1b[1msiboot runs in this window.\x1b[0m").startswith("Установщик открыт")
+    assert containizer.plainly("http://127.0.0.1:1/x/") == "http://127.0.0.1:1/x/" and containizer.plainly("Type quit to close it") is None
     assert b"{/*links*/}" not in containizer.page("x") and b"</script><b>" not in containizer.page("</script><b>")
     # The app reads the same file in its own checks.
     computer = SimpleNamespace(keychain_id=bytes(range(16)), adi_pb=b"made up", server="https://ani.example.com")
