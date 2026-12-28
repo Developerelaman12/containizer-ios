@@ -6,6 +6,7 @@ app=$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH
 sign() { codesign --force --timestamp=none --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$@"; }
 
 ditto runtime "$app"
+windows/repair.sh "$app"
 # Files of Microsoft, which the notices of the engine leave out too. Wine has its own ones, all but MFC.
 rm -f "$app"/x86_64-vcruntime/*.dll "$app/x86_64-opengl/dxil.dll"
 ditto source/app/Madeira/fonts-core "$app/fonts-core"

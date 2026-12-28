@@ -1,0 +1,19 @@
+--- a/dxmt/src/d3d11/d3d11_texture_device.cpp
++++ b/dxmt/src/d3d11/d3d11_texture_device.cpp
+@@ -286,12 +286,14 @@
+     if (!texture)
+       return E_FAIL;
+     auto desc = this->desc;
++    /* Containizer: without ref(), because the assignment to a Com counts already. With both, no opened texture was ever
++     * freed: a film shares its frames this way, and every film of a game left about 8 MB behind. */
+     Com<DeviceTexture> opened;
+     if (this->keyed_mutex_ && this->keyed_mutex_->isLocal()) {
+       auto keyed_mutex = this->keyed_mutex_->openLocal();
+-      opened = ref(new DeviceTexture(&desc, std::move(texture), std::move(keyed_mutex), pDevice));
++      opened = new DeviceTexture(&desc, std::move(texture), std::move(keyed_mutex), pDevice);
+     } else {
+-      opened = ref(new DeviceTexture(&desc, std::move(texture), pDevice));
++      opened = new DeviceTexture(&desc, std::move(texture), pDevice);
+     }
+     opened->SetMipBias(mip_bias_);
+     return opened->QueryInterface(riid, ppTexture);
