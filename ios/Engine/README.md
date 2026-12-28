@@ -64,6 +64,7 @@ phone-key/build.sh   # ключ и продление срока, туда же;
 | `MADEIRA_LAUNCH_32BIT`, `env.MADEIRA_WOW_MIN_*` | 32-битные игры: оставить им 4 ГБ адресов |
 | `FEX_X87REDUCEDPRECISION=0` | Delphi и старый GameMaker: точные дробные числа, иначе портится текст |
 | `swap-mb`, `swap-mode`, `MADEIRA_DXMT_RING_TRIM` | 64-битные игры больше 2 ГБ и все на Unreal Engine: что не влезло в память, ждёт в файле |
+| `swap-images`, `vram-mb`, `MADEIRA_SWAP_MIN_KB` | iPhone с 4 ГБ памяти: в файле ждёт и мелкое, а игра видит меньше видеопамяти |
 | `MADEIRA_DXMT_BC_ASTC`, `MADEIRA_DXMT_ASTC_CLAMP`, `DXMT_CONFIG` | они же на iPhone 12–15, кроме 15 Pro: сжать картинки заново и убрать самый крупный их размер, иначе они занимают в 4–8 раз больше места |
 | остальное | починки для этой игры из `Core/GameRepairList.swift` и то, что помогло ей после вылета; второе видно в журнале в строке `settings of this start` |
 | `MADEIRA_WOW_KEEP_ALERT`, `MADEIRA_ALERT_RECHECK_MS` | 32-битные игры: иначе поток игры может заснуть навсегда, потому что сигнал для неё достался FEX |

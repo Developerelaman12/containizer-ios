@@ -9,9 +9,13 @@ struct Room: Equatable {
     /// The video chip can read the packed pictures of Windows games. Before the A17 Pro none can: the pictures are unpacked
     /// there, and take 4 to 8 times more memory.
     var readsPacked: Bool
+    /// iOS closes an app that takes more memory than this. That is about 4 GB on an iPhone with 6 GB, but only 2 GB on one
+    /// with 4 GB, such as the iPhone 11, 12, 13 and SE.
+    var memory = 4 << 30
 
-    /// iOS closes an app that wants more than about 4 GB on an iPhone with 6 GB.
-    var isTight: Bool { game > 2 << 30 }
+    var isTight: Bool { game > 2 << 30 || isSmall }
+    /// Here even a light game has to save.
+    var isSmall: Bool { memory < 3 << 30 }
 }
 
 /// Everything the engine must know to start one game. The engine reads the names below, see Engine/README.md.
@@ -32,7 +36,8 @@ struct LaunchPlan: Equatable {
     /// `steam` is the number of the game in Steam, `care` what the game got after its failures, `sharpness` is for Unreal.
     init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil, steam: Int? = nil, care: Care = Care(), sharpness: Sharpness? = nil) {
         self.game = game
-        codeMemory = care.lines["pool"].flatMap(Int.init) ?? 512
+        // The largest game so far has used 280 of them.
+        codeMemory = care.lines["pool"].flatMap(Int.init) ?? (room?.isSmall == true ? 384 : 512)
         let path = "C:\\Games\\" + game.exe.replacingOccurrences(of: "/", with: "\\")
         var environment = [
             "LC_ALL": Self.locale(language),
@@ -97,6 +102,12 @@ struct LaunchPlan: Equatable {
             let file = min(8192, room.free >> 20 - 3072)
             if file >= 1024 { (settings["swap-mb"], settings["swap-mode"]) = (String(file), "2") }
             environment["MADEIRA_DXMT_RING_TRIM"] = "1"
+            if room.isSmall {
+                // Smaller pieces may wait in the file too, and so may the programs of the game. The game hears of less video
+                // memory. Found by the authors of the engine for Deep Rock Galactic on phones like these.
+                if file >= 1024 { (settings["swap-images"], environment["MADEIRA_SWAP_MIN_KB"]) = ("1", "64") }
+                settings["vram-mb"] = "768"
+            }
             if !room.readsPacked {
                 // Pictures are packed again in the way of the iPhone, and large ones lose the finest of their sizes, which
                 // is hardly seen on such a small screen. This works for those that come at once with their data.

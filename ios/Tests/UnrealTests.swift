@@ -47,6 +47,8 @@ func unrealTests() {
         equal(plan(old, after())["r.RenderTargetPoolMin"], "200")
         equal(plan(new, after(from: new)), [:])
         equal(plan(old, after(), .unity), [:])
+        let small = Room(game: 1 << 30, free: 50 << 30, readsPacked: false, memory: 2 << 30)
+        equal(["r.ScreenPercentage", "r.Streaming.PoolSize"].map { plan(small, after(from: small))[$0] }, ["65", "400"])
         equal(Unreal.project(of: game), "Night")
         equal(Unreal.project(of: Game(title: "B", folder: "B", exe: "B/b.exe", report: report)), nil)
     }

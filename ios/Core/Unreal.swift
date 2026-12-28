@@ -34,7 +34,7 @@ struct Sharpness: Codable, Equatable {
     var written: [String: String] = [:]
 
     /// Until something is known about the game. `room` is nil if nothing is known about the phone either.
-    init(room: Room?) { percent = room?.readsPacked == true ? 100 : 80 }
+    init(room: Room?) { percent = room?.isSmall == true ? 65 : room?.readsPacked == true ? 100 : 80 }
 
     mutating func learn(_ work: [Work]) {
         // Menus and a short look tell little about a game.
@@ -64,7 +64,7 @@ enum Unreal {
         }
         if room?.readsPacked != true {
             // Megabytes for pictures, and for frames that are kept in case they are needed again.
-            lines["r.Streaming.PoolSize"] = "600"
+            lines["r.Streaming.PoolSize"] = room?.isSmall == true ? "400" : "600"
             lines["r.Streaming.LimitPoolSizeToVRAM"] = "1"
             lines["r.RenderTargetPoolMin"] = "200"
             // The best quality remembers the last frames twice as wide and twice as high as the screen.
