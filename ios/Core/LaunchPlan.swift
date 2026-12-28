@@ -114,6 +114,10 @@ struct LaunchPlan: Equatable {
                 // The program of an Unreal game is 150 MB and was in the memory twice. Now it is there once, and in the file.
                 if isUnreal {
                     environment["MADEIRA_X64_IMAGE_NOCOPY"] = "1"
+                    // Films of 2560x1440 took 300 to 600 MB each. The game draws 1280x720, so more of a film is never seen,
+                    // and the decoder must not run far ahead of it.
+                    environment["MADEIRA_FILM_LINES"] = "720"
+                    environment["MADEIRA_WG_AVC_REFUSE"] = "1"
                     if file >= 1024 { settings["swap-images"] = "1" }
                 }
             }

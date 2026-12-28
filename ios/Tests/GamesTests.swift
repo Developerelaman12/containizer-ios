@@ -257,7 +257,7 @@ func gamesTests() {
         equal([3, 4, 6, 100].map { plan(4 * gb, free: $0 * gb).settings["swap-mb"] }, [nil, "1024", "3072", "8192"])
         // It takes its memory in small pieces.
         equal(["swap-images", "vram-mb"].map { packed.settings[$0] }, ["1", "768"])
-        equal(["MADEIRA_SWAP_MIN_KB", "MADEIRA_X64_IMAGE_NOCOPY"].map { packed.environment[$0] }, ["64", "1"])
+        equal(["MADEIRA_SWAP_MIN_KB", "MADEIRA_X64_IMAGE_NOCOPY", "MADEIRA_FILM_LINES", "MADEIRA_WG_AVC_REFUSE"].map { packed.environment[$0] }, ["64", "1", "720", "1"])
         equal(packed.codeMemory, 512)
         var roomy = game
         (roomy.report.architecture, roomy.report.engine) = (.x64, .unreal)

@@ -1,0 +1,112 @@
+--- a/dxmt/src/winemetal/unix/winemetal_unix.c
++++ b/dxmt/src/winemetal/unix/winemetal_unix.c
+@@ -1537,6 +1537,93 @@
+   info->reserved = 0;
+ };
+ 
++/* Containizer: which textures hold the graphics memory. Those of at least 256 KB are counted by their size and kind, and
++ * the largest kinds are said every 15 seconds. A texture tells itself when it is gone. */
++struct tex_kind {
++  uint32_t width, height, depth, levels, slices, samples, format, usage;
++  uint32_t live;
++  uint64_t bytes;
++};
++enum { TEX_KINDS = 1024, TEX_KINDS_SAID = 20 };
++static struct tex_kind tex_kinds[TEX_KINDS];
++static int tex_kind_count;
++static uint64_t tex_kind_bytes, tex_kind_said_ns;
++static pthread_mutex_t tex_kind_lock = PTHREAD_MUTEX_INITIALIZER;
++
++@interface ContainizerTextureNote : NSObject {
++@public
++  int kind;
++  uint64_t bytes;
++}
++@end
++
++@implementation ContainizerTextureNote
++- (void)dealloc {
++  pthread_mutex_lock(&tex_kind_lock);
++  tex_kinds[kind].live--;
++  tex_kinds[kind].bytes -= bytes;
++  tex_kind_bytes -= bytes;
++  pthread_mutex_unlock(&tex_kind_lock);
++  [super dealloc];
++}
++@end
++
++static void
++tex_kinds_say(void) {
++  char line[1600];
++  int said[TEX_KINDS_SAID], n = 0, used;
++  used = snprintf(line, sizeof line, "[big-tex] %llu MB:", (unsigned long long)(tex_kind_bytes >> 20));
++  while (n < TEX_KINDS_SAID) {
++    int best = -1;
++    for (int i = 0; i < tex_kind_count; i++) {
++      int again = 0;
++      for (int j = 0; j < n; j++) again |= said[j] == i;
++      if (!again && (best < 0 || tex_kinds[i].bytes > tex_kinds[best].bytes)) best = i;
++    }
++    if (best < 0 || tex_kinds[best].bytes < (4ull << 20)) break;
++    struct tex_kind *k = &tex_kinds[best];
++    said[n++] = best;
++    used += snprintf(line + used, sizeof line - used, " %ux%u", k->width, k->height);
++    if (k->depth > 1) used += snprintf(line + used, sizeof line - used, "x%u", k->depth);
++    if (k->slices > 1) used += snprintf(line + used, sizeof line - used, "[%u]", k->slices);
++    used += snprintf(line + used, sizeof line - used, " m%u f%u u%u *%u=%llu,", k->levels, k->format, k->usage, k->live,
++                     (unsigned long long)(k->bytes >> 20));
++    if (used > (int)sizeof line - 100) break;
++  }
++  fprintf(stderr, "%s\n", line);
++}
++
++static void
++tex_kind_note(id<MTLTexture> texture) {
++  static char key;
++  uint64_t bytes = texture ? [texture allocatedSize] : 0, now;
++  if (bytes < (256u << 10)) return;
++  struct tex_kind kind = {
++      (uint32_t)texture.width, (uint32_t)texture.height, (uint32_t)texture.depth, (uint32_t)texture.mipmapLevelCount,
++      (uint32_t)texture.arrayLength, (uint32_t)texture.sampleCount, (uint32_t)texture.pixelFormat, (uint32_t)texture.usage, 0, 0,
++  };
++  ContainizerTextureNote *note = [[ContainizerTextureNote alloc] init];
++  int i;
++  pthread_mutex_lock(&tex_kind_lock);
++  for (i = 0; i < tex_kind_count; i++)
++    if (!memcmp(&tex_kinds[i], &kind, __builtin_offsetof(struct tex_kind, live))) break;
++  if (i == TEX_KINDS) i = TEX_KINDS - 1;      /* the last one takes what is too much */
++  else if (i == tex_kind_count) tex_kinds[tex_kind_count++] = kind;
++  tex_kinds[i].live++;
++  tex_kinds[i].bytes += bytes;
++  tex_kind_bytes += bytes;
++  note->kind = i;
++  note->bytes = bytes;
++  now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
++  if (now - tex_kind_said_ns > 15ull * 1000000000ull) {
++    tex_kind_said_ns = now;
++    tex_kinds_say();
++  }
++  pthread_mutex_unlock(&tex_kind_lock);
++  objc_setAssociatedObject(texture, &key, note, OBJC_ASSOCIATION_RETAIN);
++  [note release];
++}
++
+ static NTSTATUS
+ CREATES(_MTLDevice_newTexture)(void *obj) {
+   struct unixcall_mtldevice_newtexture *params = obj;
+@@ -1586,6 +1673,7 @@
+   }
+ 
+   id<MTLTexture> ret = [device newTextureWithDescriptor:desc];
++  tex_kind_note(ret);
+   params->ret = (obj_handle_t)ret;
+   info->gpu_resource_id = [ret gpuResourceID]._impl;
+   info->mach_port = 0;
+@@ -7647,6 +7735,7 @@
+     MTLTextureDescriptor *desc = [[MTLTextureDescriptor alloc] init];
+     fill_texture_descriptor(desc, info);
+     id<MTLTexture> ret = [device newSharedTextureWithDescriptor:desc];
++    tex_kind_note(ret);
+     params->ret = (obj_handle_t)ret;
+     info->gpu_resource_id = [ret gpuResourceID]._impl;
+ #if TARGET_OS_IOS

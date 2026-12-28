@@ -1,0 +1,124 @@
+--- a/build/ntdll-unix/wg_parser_apple_ios.c
++++ b/build/ntdll-unix/wg_parser_apple_ios.c
+@@ -40,6 +40,7 @@
+ struct vt_dec
+ {
+     int codec;
++    uint32_t most_lines;    /* Containizer: see mav_apple_video_most_lines */
+     CMVideoFormatDescriptionRef fmt;
+     VTDecompressionSessionRef session;
+     /* the decode() call currently in progress */
+@@ -154,6 +155,27 @@
+     return 0;
+ }
+ 
++/* Containizer: a film of 2560x1440 costs 5.5 MB a picture, and it waits in the decoder, in Media Foundation and in
++ * the textures of the player. VideoToolbox makes it smaller at once, where the screen would do it anyway. */
++_Thread_local uint32_t mav_apple_video_most_lines;
++
++static void vt_set_size( const struct vt_dec *d, CFMutableDictionaryRef attrs )
++{
++    CMVideoDimensions size = CMVideoFormatDescriptionGetDimensions( d->fmt );
++    SInt32 width, height = (SInt32)d->most_lines & ~1;
++    CFNumberRef num;
++
++    if (!height || size.height <= height || size.width <= 0) return;
++    width = (SInt32)((int64_t)size.width * height / size.height + 1) & ~1;
++    num = CFNumberCreate( kCFAllocatorDefault, kCFNumberSInt32Type, &width );
++    CFDictionarySetValue( attrs, kCVPixelBufferWidthKey, num );
++    CFRelease( num );
++    num = CFNumberCreate( kCFAllocatorDefault, kCFNumberSInt32Type, &height );
++    CFDictionarySetValue( attrs, kCVPixelBufferHeightKey, num );
++    CFRelease( num );
++    dprintf( 2, "[film] %dx%d is decoded as %dx%d\n", (int)size.width, (int)size.height, (int)width, (int)height );
++}
++
+ static OSStatus vt_create_session( struct vt_dec *d )
+ {
+     VTDecompressionOutputCallbackRecord cb = { vt_output, d };
+@@ -162,12 +184,13 @@
+     CFNumberRef num;
+     OSStatus status;
+ 
+-    attrs = CFDictionaryCreateMutable( kCFAllocatorDefault, 1, &kCFTypeDictionaryKeyCallBacks,
++    attrs = CFDictionaryCreateMutable( kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+                                        &kCFTypeDictionaryValueCallBacks );
+     if (!attrs) return -1;
+     num = CFNumberCreate( kCFAllocatorDefault, kCFNumberSInt32Type, &pixfmt );
+     CFDictionarySetValue( attrs, kCVPixelBufferPixelFormatTypeKey, num );
+     CFRelease( num );
++    vt_set_size( d, attrs );
+     status = VTDecompressionSessionCreate( kCFAllocatorDefault, d->fmt, NULL, attrs, &cb, &d->session );
+     CFRelease( attrs );
+     return status;
+@@ -228,6 +251,7 @@
+         return NULL;
+     }
+     d->codec = codec;
++    d->most_lines = mav_apple_video_most_lines;
+     if (codec == MAV_BACKEND_H264)
+         status = CMVideoFormatDescriptionCreateFromH264ParameterSets( kCFAllocatorDefault, count, sets, sizes,
+                                                                       nal_len, &d->fmt );
+--- a/build/ntdll-unix/wg_parser_backend_ios.h
++++ b/build/ntdll-unix/wg_parser_backend_ios.h
+@@ -88,6 +88,8 @@
+ 
+ #ifdef __APPLE__
+ extern const struct mav_video_backend mav_apple_video_backend;
++/* Containizer: decoders opened by this thread give no pictures higher than this, 0 for any height. */
++extern _Thread_local uint32_t mav_apple_video_most_lines;
+ extern const struct mav_audio_backend mav_apple_audio_backend;
+ #endif
+ 
+--- a/build/ntdll-unix/wg_transform_avc_ios.c
++++ b/build/ntdll-unix/wg_transform_avc_ios.c
+@@ -263,6 +263,20 @@
+ }
+ 
+ /* pic_parameter_set_id: the first ue(v) after the NAL header (0-255) */
++/* Containizer: env.MADEIRA_FILM_LINES = 720: films higher than this are decoded smaller. Only for players that let the
++ * decoder name the size of its pictures. */
++static UINT32 avc_most_lines( const struct avc_transform *t )
++{
++    static int lines = -1;
++    if (lines < 0)
++    {
++        const char *e = getenv( "MADEIRA_FILM_LINES" );
++        lines = e ? atoi( e ) : 0;
++        if (lines < 0) lines = 0;
++    }
++    return t->attrs.allow_format_change ? lines : 0;
++}
++
+ static UINT avc_pps_id( const BYTE *nal, UINT32 size )
+ {
+     UINT32 bits = 0, zeros = 0, i;
+@@ -400,7 +414,9 @@
+     t->params_dirty = FALSE;
+     t->vdec_failed = FALSE;
+     if (!(avcc = avc_build_avcc( t, &size ))) { t->vdec_failed = TRUE; return; }
++    mav_apple_video_most_lines = avc_most_lines( t );
+     t->vdec = t->vb->open( MAV_BACKEND_H264, avcc, size, 0, 0, why, sizeof(why) );
++    mav_apple_video_most_lines = 0;
+     /* Baseline (profile_idc 66) has no B-frames: no need to hold pictures back. */
+     t->reorder_depth = (t->sps[1] == 66) ? 0 : AVC_REORDER_DEPTH;
+     if (!t->vdec)
+@@ -412,6 +428,7 @@
+     else
+         AVC_LOG( "h264: %s decoder opened (profile %u level %u, %u PPS, reorder %u) transform %p\n",
+                  t->vb->name, t->sps[1], t->sps[3], t->pps_count, t->reorder_depth, t );
++    dprintf( 2, "[film] decoder %p %s\n", t, t->vdec ? "opened" : "failed" );
+     free( avcc );
+ }
+ 
+@@ -1019,6 +1036,10 @@
+ 
+ static NTSTATUS avc_transform_destroy( struct avc_transform *t )
+ {
++    /* Containizer: said without the limit of AVC_LOG, to see whether films that are over give their memory back */
++    if (t->pictures)
++        dprintf( 2, "[film] decoder %p closed: %u pictures of %ux%u, %u dropped, %u never shown\n", t, t->pictures,
++                 t->seen_width, t->seen_height, t->dropped, t->ready_count + t->pending_count );
+     AVC_LOG( "%s transform %p destroyed: %u pushes, %u pictures, %u dropped, %u decode errors\n",
+              t->kind == AVC_KIND_VIDEO ? "h264" : "aac", t, t->pushes, t->pictures, t->dropped,
+              t->decode_errors );
