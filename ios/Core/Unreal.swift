@@ -49,7 +49,7 @@ struct Sharpness: Codable, Equatable {
         percent = min(100, max(60, Int(fitting) / 5 * 5))
     }
 
-    static func keep(_ places: Places) -> PerGame<Sharpness> { PerGame(folder: places.support.appendingPathComponent("unreal")) }
+    static func keep(_ places: Places) -> PerGame<Sharpness> { PerGame(folder: places.support.appendingPathComponent("sharpness")) }
 }
 
 /// Unreal games look for settings in a folder of the Windows user. They are made for a computer: a game keeps hundreds of
@@ -114,16 +114,19 @@ enum Unreal {
     }
 
     /// To be called before the game starts. The folder of Windows must be there.
-    static func write(_ lines: [String: String], for game: Game, _ places: Places) throws {
-        guard !lines.isEmpty || Sharpness.keep(places).read(game)?.written.isEmpty == false, let project = project(of: game) else { return }
+    /// Gives back the files that the game is going to find. `user` is the name that Wine takes for the user of Windows.
+    @discardableResult
+    static func write(_ lines: [String: String], for game: Game, _ places: Places, user: String = NSUserName()) throws -> [URL] {
+        guard !lines.isEmpty || Sharpness.keep(places).read(game)?.written.isEmpty == false, let project = project(of: game) else { return [] }
         let store = Sharpness.keep(places)
-        let users = places.windows.appendingPathComponent("drive_c/users", isDirectory: true)
-        let user = contents(of: users).first { $0.hasDirectoryPath && $0.lastPathComponent != "Public" } ?? users.appendingPathComponent(NSUserName())
-        let config = ["AppData", "Local", project, "Saved", "Config"].reduce(user, find)
+        // There are folders of other users too, which came with the engine. Only this one is in use.
+        let home = places.windows.appendingPathComponent("drive_c/users/\(user)", isDirectory: true)
+        let config = ["AppData", "Local", project, "Saved", "Config"].reduce(home, find)
         // Unreal 5 and Unreal 4. Only the game knows which one it is, until it has made one of them.
         let both = ["Windows", "WindowsNoEditor"].map { config.appendingPathComponent($0, isDirectory: true) }
         let there = both.filter { FileManager.default.fileExists(atPath: $0.path) }
         var note = store.read(game) ?? Sharpness(room: nil)
+        var files: [URL] = []
         for folder in there.isEmpty ? both : there {
             var own = lines
             if choosesSharpness(in: folder) { own["r.ScreenPercentage"] = nil }
@@ -137,13 +140,18 @@ enum Unreal {
                 old = text
             }
             let new = merged(old, own, before: note.written)
-            guard new != old else { continue }
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            guard let data = new.data(using: encoding) else { continue }
-            try data.write(to: file, options: .atomic)
+            if new != old {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                guard let data = new.data(using: encoding) else { continue }
+                try data.write(to: file, options: .atomic)
+            }
+            // New games throw the file away when they start, unless it is protected.
+            try? FileManager.default.setAttributes([.posixPermissions: lines.isEmpty ? 0o644 : 0o444], ofItemAtPath: file.path)
+            files.append(file)
         }
         note.written = lines
         try store.write(note, game)
+        return files
     }
 
     /// The player has set the size of the 3D world in the menu of the game.

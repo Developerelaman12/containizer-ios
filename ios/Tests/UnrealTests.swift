@@ -66,30 +66,38 @@ func unrealTests() {
     test("the settings lie where the game looks for them") {
         let root = folder("unreal")
         let places = Places(documents: root.appendingPathComponent("documents"), support: root.appendingPathComponent("support"))
-        let user = folder("unreal/documents/wine/drive_c/users/someone")
-        _ = folder("unreal/documents/wine/drive_c/users/Public")
+        // As on the iPhone: only one of them is in use.
+        for other in ["Public", "madeira", "mythic"] { _ = folder("unreal/documents/wine/drive_c/users/" + other) }
+        let user = folder("unreal/documents/wine/drive_c/users/mobile")
         let config = user.appendingPathComponent("AppData/Local/Night/Saved/Config")
         func text(_ path: String) -> String? { try? String(contentsOf: config.appendingPathComponent(path), encoding: .utf8) }
         let lines = ["r.ScreenPercentage": "80", "r.X": "1"]
-        try Unreal.write(lines, for: game, places)
+        try Unreal.write(lines, for: game, places, user: "mobile")
         // Before its first start nobody knows which Unreal it is.
         equal([text("Windows/Engine.ini"), text("WindowsNoEditor/Engine.ini")], Array(repeating: "[SystemSettings]\r\nr.ScreenPercentage=80\r\nr.X=1\r\n", count: 2))
         equal(Sharpness.keep(places).read(game)?.written, lines)
+        func rights(_ path: String) -> Int? {
+            (try? FileManager.default.attributesOfItem(atPath: config.appendingPathComponent(path).path))?[.posixPermissions] as? Int
+        }
+        // A new game would throw it away otherwise.
+        equal(rights("Windows/Engine.ini"), 0o444)
+        equal(contents(of: root.appendingPathComponent("documents/wine/drive_c/users/madeira")), [])
         // The game has made its folder, and the player has chosen a size in its menu.
         try FileManager.default.removeItem(at: config.appendingPathComponent("Windows"))
         put(Data("[ScalabilityGroups]\r\nsg.ResolutionQuality=70.000000\r\n".utf8), "WindowsNoEditor/GameUserSettings.ini", in: config)
-        try Unreal.write(lines, for: game, places)
+        try Unreal.write(lines, for: game, places, user: "mobile")
         equal([text("Windows/Engine.ini"), text("WindowsNoEditor/Engine.ini")], [nil, "[SystemSettings]\r\nr.X=1\r\n"])
         put(Data("sg.ResolutionQuality=100\r\n".utf8), "WindowsNoEditor/GameUserSettings.ini", in: config)
-        try Unreal.write(lines, for: game, places)
+        try Unreal.write(lines, for: game, places, user: "mobile")
         equal(text("WindowsNoEditor/Engine.ini"), "[SystemSettings]\r\nr.ScreenPercentage=80\r\nr.X=1\r\n")
         // Nothing is needed any more.
-        try Unreal.write([:], for: game, places)
+        try Unreal.write([:], for: game, places, user: "mobile")
         equal(text("WindowsNoEditor/Engine.ini"), "[SystemSettings]\r\n")
+        equal(rights("WindowsNoEditor/Engine.ini"), 0o644)
         // Some games write their settings with two bytes for a letter.
         let wide = config.appendingPathComponent("WindowsNoEditor/Engine.ini")
         try "[Ночь]\r\na=1\r\n".data(using: .utf16)!.write(to: wide)
-        try Unreal.write(lines, for: game, places)
+        try Unreal.write(lines, for: game, places, user: "mobile")
         equal(String(data: try Data(contentsOf: wide), encoding: .utf16), "[Ночь]\r\na=1\r\n\r\n[SystemSettings]\r\nr.ScreenPercentage=80\r\nr.X=1\r\n")
     }
 }

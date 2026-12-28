@@ -255,15 +255,22 @@ func gamesTests() {
         equal(plan(gb, .x86, engine: .unreal).settings["swap-mb"], nil)
         // The iPhone must not run out of storage.
         equal([3, 4, 6, 100].map { plan(4 * gb, free: $0 * gb).settings["swap-mb"] }, [nil, "1024", "3072", "8192"])
+        // It takes its memory in small pieces.
+        equal(["swap-images", "vram-mb"].map { packed.settings[$0] }, ["1", "768"])
+        equal(["MADEIRA_SWAP_MIN_KB", "MADEIRA_X64_IMAGE_NOCOPY"].map { packed.environment[$0] }, ["64", "1"])
+        equal(packed.codeMemory, 512)
+        var roomy = game
+        (roomy.report.architecture, roomy.report.engine) = (.x64, .unreal)
+        equal(LaunchPlan(roomy, room: Room(game: gb, free: 50 * gb, readsPacked: true, memory: 6 * gb)).environment["MADEIRA_SWAP_MIN_KB"], nil)
         // An iPhone with 4 GB lets an app take only 2 of them. There a light game saves as well, and no other iPhone notices.
         var weak = game
         weak.report.architecture = .x64
         let small = LaunchPlan(weak, room: Room(game: gb / 2, free: 50 * gb, readsPacked: false, memory: 2 * gb))
         equal(small.codeMemory, 384)
-        equal(["swap-mb", "swap-mode", "swap-images", "vram-mb"].map { small.settings[$0] }, ["8192", "2", "1", "768"])
+        equal(["swap-mb", "swap-mode", "vram-mb"].map { small.settings[$0] }, ["8192", "2", "768"])
         equal(["MADEIRA_SWAP_MIN_KB", "DXMT_CONFIG"].map { small.environment[$0] }, ["64", "d3d11.mipClampBC=2"])
         equal([heavy.codeMemory, plan(gb).codeMemory], [512, 512])
-        equal([heavy.settings["swap-images"], heavy.settings["vram-mb"], heavy.environment["MADEIRA_SWAP_MIN_KB"]], [nil, nil, nil])
+        equal([heavy.settings["vram-mb"], heavy.environment["MADEIRA_SWAP_MIN_KB"]], [nil, nil])
         // Pictures stay as they are where they fit.
         equal(plan(4 * gb, packed: true).environment["MADEIRA_DXMT_ASTC_CLAMP"], nil)
         equal(plan(4 * gb, packed: true).environment["DXMT_CONFIG"], nil)

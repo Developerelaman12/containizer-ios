@@ -203,7 +203,12 @@ final class WineEngine: Engine {
         try places.linkGames()
         try Data().write(to: whole)
         // The game starts without it too, only heavier.
-        do { try Unreal.write(plan.unreal, for: plan.game, places) } catch { LogStore.shared.log("no settings for Unreal: \(error)", level: .error) }
+        do {
+            let files = try Unreal.write(plan.unreal, for: plan.game, places)
+            if !files.isEmpty { LogStore.shared.log("settings for Unreal: \(files.map(\.path))") }
+        } catch {
+            LogStore.shared.log("no settings for Unreal: \(error)", level: .error)
+        }
 
         wine_exit_status_reset()
         guard wineserver_start(folder) == 0 else { throw failed }

@@ -16,6 +16,8 @@ struct Room: Equatable {
     var isTight: Bool { game > 2 << 30 || isSmall }
     /// Here even a light game has to save.
     var isSmall: Bool { memory < 3 << 30 }
+    /// Not enough for an Unreal game, whatever its files say.
+    var isLow: Bool { memory < 5 << 30 }
 }
 
 /// Everything the engine must know to start one game. The engine reads the names below, see Engine/README.md.
@@ -102,11 +104,18 @@ struct LaunchPlan: Equatable {
             let file = min(8192, room.free >> 20 - 3072)
             if file >= 1024 { (settings["swap-mb"], settings["swap-mode"]) = (String(file), "2") }
             environment["MADEIRA_DXMT_RING_TRIM"] = "1"
-            if room.isSmall {
-                // Smaller pieces may wait in the file too, and so may the programs of the game. The game hears of less video
-                // memory. Found by the authors of the engine for Deep Rock Galactic on phones like these.
-                if file >= 1024 { (settings["swap-images"], environment["MADEIRA_SWAP_MIN_KB"]) = ("1", "64") }
+            let isUnreal = game.report.engine == .unreal
+            if room.isSmall || room.isLow && isUnreal {
+                // Unreal takes its memory in small pieces, more than a gigabyte in all, and only those of 4 MB went to the
+                // file. Now they may all wait there. The game hears of less video memory. Found by the authors of the engine
+                // for Deep Rock Galactic, also made with Unreal.
+                if file >= 1024 { environment["MADEIRA_SWAP_MIN_KB"] = "64" }
                 settings["vram-mb"] = "768"
+                // The program of an Unreal game is 150 MB and was in the memory twice. Now it is there once, and in the file.
+                if isUnreal {
+                    environment["MADEIRA_X64_IMAGE_NOCOPY"] = "1"
+                    if file >= 1024 { settings["swap-images"] = "1" }
+                }
             }
             if !room.readsPacked {
                 // Pictures are packed again in the way of the iPhone, and large ones lose the finest of their sizes, which
