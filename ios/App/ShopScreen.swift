@@ -156,9 +156,15 @@ struct ShopCover: View {
     let picture: UIImage?
     var corner: CGFloat = 14
 
-    init(game: ShopGame, picture: UIImage?) { (title, page, self.picture) = (game.title, game.page, picture) }
+    init(game: ShopGame, picture: UIImage?, corner: CGFloat = 14) {
+        (title, page) = (game.title, game.page)
+        (self.picture, self.corner) = (picture, corner)
+    }
 
-    fileprivate init(_ parcel: Parcel, picture: UIImage?, corner: CGFloat) { (title, page, self.picture, self.corner) = (parcel.title ?? "", parcel.page, picture, corner) }
+    fileprivate init(_ parcel: Parcel, picture: UIImage?, corner: CGFloat) {
+        (title, page) = (parcel.title ?? "", parcel.page)
+        (self.picture, self.corner) = (picture, corner)
+    }
 
     var body: some View {
         // The size comes from outside. A picture alone would push its neighbours away.

@@ -103,7 +103,8 @@ final class Downloads: NSObject {
         let task = session.downloadTask(withResumeData: rest.data)
         task.taskDescription = Self.words(rest.parcel)
         watch(task)
-        (coming?.done, coming?.all) = (rest.done, rest.all)
+        coming?.done = rest.done
+        coming?.all = rest.all
         task.resume()
     }
 

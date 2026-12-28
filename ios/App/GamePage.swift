@@ -66,11 +66,10 @@ struct GamePage: View {
                 }
                 .scrollClipDisabled()
                 if stage != .landed {
-                    Button { withAnimation(.easeOut(duration: 0.25)) { model.shop.chosen = nil } } label: {
-                        Image(systemName: "chevron.left").font(.system(size: 18, weight: .bold)).frame(width: 44, height: 44)
-                            .background(Color.black.opacity(0.45), in: Circle()).contentShape(Circle())
+                    Button(tr("Назад в библиотеку", "Back to the library"), systemImage: "chevron.left") {
+                        withAnimation(.easeOut(duration: 0.25)) { model.shop.chosen = nil }
                     }
-                    .buttonStyle(.plain).padding(12).accessibilityLabel(tr("Назад в библиотеку", "Back to the library"))
+                    .buttonStyle(Round()).padding(12)
                 }
             }
         }
@@ -152,10 +151,7 @@ struct GamePage: View {
                 if let coming = model.downloads.coming {
                     HStack(spacing: 10) {
                         Bar(share: coming.share, text: coming.percent.map { "\($0) %" } ?? tr("Начинаю…", "Starting…"))
-                        Button(action: model.downloads.stop) {
-                            Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).frame(width: 50, height: 50).background(Color.white.opacity(0.16), in: Circle())
-                        }
-                        .buttonStyle(.plain).accessibilityLabel(tr("Отменить", "Cancel"))
+                        Button(tr("Отменить", "Cancel"), systemImage: "xmark", action: model.downloads.stop).buttonStyle(Round(size: 50, back: .white.opacity(0.16)))
                     }
                     note(coming.numbers.map { $0 + "\n" } ?? "", tr("Можно выключить экран или поиграть. Не смахивайте приложение.", "You may turn the screen off or play. Do not swipe the app away."))
                 }
@@ -214,23 +210,31 @@ struct GamePage: View {
     }
 
     private func tank(on screen: GeometryProxy) -> some View {
-        // Where the first game stands on the shelf.
-        let goal = CGPoint(x: screen.safeAreaInsets.leading + 72, y: screen.safeAreaInsets.top + 128)
-        return Tank(level: level, corner: 18, sky: stage == .coming ? 80 : nil) { ShopCover(game: game, picture: cover) }
-            .overlay {
-                if case .unpacking(let percent) = stage { Ring(share: Double(percent) / 100, corner: 18).transition(.opacity) }
-                if isHappy {
-                    Image(systemName: "checkmark").font(.system(size: 34, weight: .heavy)).foregroundStyle(Color.ink)
-                        .frame(width: 76, height: 76).background(Color.brand, in: Circle()).shadow(color: .brand.opacity(0.7), radius: 18)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
+        var way = CGSize.zero, scale: CGFloat = isHappy ? 1.05 : 1, light = 1.0
+        if isFlying && calm {
+            light = 0
+        } else if isFlying {
+            // Where the first game stands on the shelf.
+            way = CGSize(width: screen.safeAreaInsets.leading + 72 - place.midX, height: screen.safeAreaInsets.top + 128 - place.midY)
+            scale = 120 / max(place.height, 1)
+            light = 0.2
+        }
+        return filling
             .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
             .frame(width: 290)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !isFlying { place = $0 } }
-            .scaleEffect(isFlying && !calm ? 120 / max(place.height, 1) : isHappy ? 1.05 : 1)
-            .offset(x: isFlying && !calm ? goal.x - place.midX : 0, y: isFlying && !calm ? goal.y - place.midY : 0)
-            .opacity(isFlying ? (calm ? 0 : 0.2) : 1)
+            .scaleEffect(scale).offset(way).opacity(light)
+    }
+
+    private var filling: some View {
+        Tank(level: level, corner: 18, sky: stage == .coming ? 80 : nil) { ShopCover(game: game, picture: cover, corner: 18) }
+            .overlay { if case .unpacking(let percent) = stage { Ring(share: Double(percent) / 100, corner: 18).transition(.opacity) } }
+            .overlay { if isHappy { check.transition(.scale.combined(with: .opacity)) } }
+    }
+
+    private var check: some View {
+        Image(systemName: "checkmark").font(.system(size: 34, weight: .heavy)).foregroundStyle(Color.ink)
+            .frame(width: 76, height: 76).background(Color.brand, in: Capsule.round).shadow(color: .brand.opacity(0.7), radius: 18)
     }
 
     // MARK: Below
@@ -289,6 +293,18 @@ struct Wide: ButtonStyle {
     }
 }
 
+/// A round button with a sign only. Its name is for those who listen.
+private struct Round: ButtonStyle {
+    var size: CGFloat = 44
+    var back = Color.black.opacity(0.45)
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.labelStyle(.iconOnly).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+            .frame(width: size, height: size).background(back, in: Capsule.round).contentShape(Capsule.round)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 private struct Shot: View {
     let address: URL
     let side: Int
@@ -316,14 +332,13 @@ private struct Gallery: View {
 
     var body: some View {
         TabView(selection: $now) {
-            ForEach(pictures) { Shot(address: $0.whole, side: 1800).frame(maxWidth: .infinity, maxHeight: .infinity).tag(Optional($0.id)) }
+            ForEach(pictures) { picture in
+                Shot(address: picture.whole, side: 1800).frame(maxWidth: .infinity, maxHeight: .infinity).tag(Optional(picture.id))
+            }
         }
         .tabViewStyle(.page).ignoresSafeArea().background(Color.black.ignoresSafeArea())
         .overlay(alignment: .topLeading) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(.white).frame(width: 44, height: 44).background(Color.black.opacity(0.5), in: Circle())
-            }
-            .buttonStyle(.plain).padding(12).accessibilityLabel(tr("Закрыть", "Close"))
+            Button(tr("Закрыть", "Close"), systemImage: "xmark") { dismiss() }.buttonStyle(Round()).padding(12)
         }
         .onAppear { now = first.id }
     }
