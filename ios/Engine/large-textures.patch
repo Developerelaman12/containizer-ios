@@ -94,19 +94,19 @@
  static NTSTATUS
  CREATES(_MTLDevice_newTexture)(void *obj) {
    struct unixcall_mtldevice_newtexture *params = obj;
-@@ -1586,6 +1673,7 @@
-   }
- 
+@@ -1588,6 +1675,7 @@
    id<MTLTexture> ret = [device newTextureWithDescriptor:desc];
-+  tex_kind_note(ret);
    params->ret = (obj_handle_t)ret;
    info->gpu_resource_id = [ret gpuResourceID]._impl;
++  tex_kind_note(ret);
    info->mach_port = 0;
-@@ -7647,6 +7735,7 @@
-     MTLTextureDescriptor *desc = [[MTLTextureDescriptor alloc] init];
-     fill_texture_descriptor(desc, info);
+ 
+   [desc release];
+@@ -7649,6 +7737,7 @@
      id<MTLTexture> ret = [device newSharedTextureWithDescriptor:desc];
-+    tex_kind_note(ret);
      params->ret = (obj_handle_t)ret;
      info->gpu_resource_id = [ret gpuResourceID]._impl;
++    tex_kind_note(ret);
  #if TARGET_OS_IOS
+     /* An iOS app cannot bootstrap-register the port, so the caller could only
+      * fail the creation (Crysis Remastered then crashed on the views it never
