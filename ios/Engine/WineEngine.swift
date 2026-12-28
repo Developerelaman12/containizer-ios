@@ -98,7 +98,7 @@ final class WineEngine: Engine {
         try await Self.apart {
             // The last sound of the app itself is over. The engine sets the sound of the phone up from the beginning.
             try? AVAudioSession.sharedInstance().setActive(false)
-            return Result { try Self.startWindows(places) }
+            return Result { try Self.startWindows(plan, places) }
         }.get()
         running = true
         setLimit(limit)
@@ -151,10 +151,16 @@ final class WineEngine: Engine {
         return await Self.apart { SelfRepair.signs(in: log, after: end, of: game.title) }
     }
 
+    func work(lastTime: Bool) async -> [Work] {
+        fflush(stderr)
+        let log = places.documents.appendingPathComponent(lastTime ? "madeira-log.prev.txt" : "madeira-log.txt")
+        return await Self.apart { (try? Data(contentsOf: log, options: .mappedIfSafe)).map(Work.read) ?? [] }
+    }
+
     /// The whole app stands still while the helper prepares the memory.
     nonisolated private static func takeMemory(_ plan: LaunchPlan) throws {
         for (name, value) in plan.environment { setenv(name, value, 1) }
-        LogStore.shared.log("settings of this start: \(plan.settings)")
+        LogStore.shared.log("settings of this start: \(plan.settings), for Unreal: \(plan.unreal)")
         try plan.settingsFile.write(to: MadeiraConfig.file, atomically: true, encoding: .utf8)
         // Too many messages to the system would slow the start down. The log file still has them.
         ws_log_quiet = 1
@@ -181,7 +187,7 @@ final class WineEngine: Engine {
         StikJITHelper.detachDebugger()
     }
 
-    nonisolated private static func startWindows(_ places: Places) throws {
+    nonisolated private static func startWindows(_ plan: LaunchPlan, _ places: Places) throws {
         let failed = Trouble(tr("Не запустилась Windows-часть. Закройте Containizer, откройте снова и попробуйте ещё раз.", "The Windows part did not start. Close Containizer, open it again and try once more."))
         let folder = places.windows.path
         // The engine takes its folder of Windows for a whole one as soon as the first files are there.
@@ -196,6 +202,8 @@ final class WineEngine: Engine {
         if let described = (try? Data(contentsOf: registry)).flatMap(Monitor.describe) { try described.write(to: registry, options: .atomic) }
         try places.linkGames()
         try Data().write(to: whole)
+        // The game starts without it too, only heavier.
+        do { try Unreal.write(plan.unreal, for: plan.game, places) } catch { LogStore.shared.log("no settings for Unreal: \(error)", level: .error) }
 
         wine_exit_status_reset()
         guard wineserver_start(folder) == 0 else { throw failed }

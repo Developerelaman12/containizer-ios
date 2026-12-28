@@ -25,10 +25,12 @@ struct LaunchPlan: Equatable {
     let environment: [String: String]
     /// Lines of the engine's settings file.
     let settings: [String: String]
+    /// Lines of the game's own settings file, only for Unreal.
+    let unreal: [String: String]
 
     /// `language` is the first one of the iPhone, such as "ru-KG".
-    /// `steam` is the number of the game in Steam, `care` what the game got after its failures.
-    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil, steam: Int? = nil, care: Care = Care()) {
+    /// `steam` is the number of the game in Steam, `care` what the game got after its failures, `sharpness` is for Unreal.
+    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil, steam: Int? = nil, care: Care = Care(), sharpness: Sharpness? = nil) {
         self.game = game
         codeMemory = care.lines["pool"].flatMap(Int.init) ?? 512
         let path = "C:\\Games\\" + game.exe.replacingOccurrences(of: "/", with: "\\")
@@ -113,6 +115,7 @@ struct LaunchPlan: Equatable {
         }
         self.environment = environment
         self.settings = settings
+        unreal = game.report.engine == .unreal ? Unreal.settings(percent: sharpness?.percent ?? 100, room: room) : [:]
     }
 
     private static let env = "env."

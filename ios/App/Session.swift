@@ -94,7 +94,14 @@ final class Session {
         await ready()
         let room = await Phone.room(for: game, places)
         if Task.isCancelled { return false }
-        let plan = LaunchPlan(game, room: room, steam: GameRepairs.steamNumber(of: game, places), care: Care.keep(places).read(game) ?? Care())
+        var sharpness: Sharpness?
+        if game.report.engine == .unreal {
+            let store = Sharpness.keep(places), known = store.read(game) ?? Sharpness(room: room)
+            try? store.write(known, game)
+            sharpness = known
+        }
+        let plan = LaunchPlan(
+            game, room: room, steam: GameRepairs.steamNumber(of: game, places), care: Care.keep(places).read(game) ?? Care(), sharpness: sharpness)
         began = Date()
         running = RunningNote(folder: game.folder, shown: false, away: away)
         remember()

@@ -80,6 +80,7 @@ final class DemoEngine: Engine {
     func signs(of game: Game, after end: Run.End, lastTime: Bool) async -> Signs {
         Signs(repairs: [Repair(id: "demo", lines: ["env.DEMO": "1"])], seen: ["demo"])
     }
+    func work(lastTime: Bool) async -> [Work] { [] }
     func log() -> String { "err:seh:dispatch_exception access violation at 0000000140001000" }
 }
 

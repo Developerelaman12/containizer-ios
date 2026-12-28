@@ -175,6 +175,7 @@ final class AppModel {
                 pads.remove(game)
                 settings.remove(game)
                 Care.keep(places).remove(game)
+                Sharpness.keep(places).remove(game)
                 screen = .games
             } catch {
                 message = tr("Не удалось удалить игру: \(error.localizedDescription)", "Could not delete the game: \(error.localizedDescription)")

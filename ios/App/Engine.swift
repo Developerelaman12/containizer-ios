@@ -63,11 +63,18 @@ protocol Engine: AnyObject {
     func log() -> String
     /// What the whole log tells about a game that has ended so; `lastTime` is before the app was opened.
     func signs(of game: Game, after end: Run.End, lastTime: Bool) async -> Signs
+    /// How hard the video chip worked, from the same log.
+    func work(lastTime: Bool) async -> [Work]
 }
 
 extension Engine {
     /// A game learns from how it went. True if its next start will be another one.
     func care(for game: Game, after run: Run, _ plan: LaunchPlan, lastTime: Bool = false, _ places: Places) async -> Bool {
+        let sharpness = Sharpness.keep(places)
+        if game.report.engine == .unreal, var known = sharpness.read(game) {
+            known.learn(await work(lastTime: lastTime))
+            try? sharpness.write(known, game)
+        }
         let store = Care.keep(places)
         var care = store.read(game) ?? Care()
         guard run.isBad || care.trial != nil else { return false }
