@@ -1,6 +1,6 @@
 import Foundation
 
-func shopTests() {
+func catalogueTests() {
     func game(_ title: String, _ genres: String..., checked: Bool? = nil, adult: Bool? = nil) -> ShopGame {
         ShopGame(title: title, page: URL(string: "https://example.itch.io/" + String(title.filter(\.isASCII).filter(\.isLetter)))!, genres: genres, checked: checked, adult: adult)
     }

@@ -8,6 +8,10 @@ if perl -Mutf8 -CSD -ne 'print "$ARGV: $_" if /"[^"]*[А-Яа-яЁё]/ && !/tr\(
     App/*.swift Core/*.swift Engine/*.swift | grep .; then
     echo "These texts have no English" >&2; exit 1
 fi
+# Xcode does not take two files with the same name, even from different folders.
+if ls App/*.swift Core/*.swift Engine/*.swift | xargs -n1 basename | sort | uniq -d | grep .; then
+    echo "These names are there twice" >&2; exit 1
+fi
 out=$(mktemp -d)
 trap 'rm -rf "${out:?}"' EXIT
 [ "$(uname)" = Darwin ] || zlib="-I Tests/linux"

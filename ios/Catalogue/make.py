@@ -8,7 +8,7 @@ import concurrent.futures as cf, datetime, json, os, re, sys, time, unicodedata,
 import xml.etree.ElementTree as xml
 
 SITE = "https://itch.io/games/free"
-# The names on the right are those of Genre in Core/Shop.swift. itch.io knows some genres only as tags.
+# The names on the right are those of Genre in Core/Catalogue.swift. itch.io knows some genres only as tags.
 LISTS = {f"genre-{g}/platform-windows": g for g in ("action", "adventure", "platformer", "puzzle", "rpg", "shooter", "simulation", "sports", "strategy", "visual-novel")}
 LISTS |= {f"platform-windows/tag-{g}": g for g in ("horror", "racing", "fighting", "survival", "rhythm", "card-game")}
 ADULT = [f"platform-windows/tag-{t}" for t in ("adult", "erotic", "nsfw", "hentai", "porn", "lewd", "18", "eroge", "sexy", "nudity")]

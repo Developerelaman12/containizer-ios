@@ -32,13 +32,13 @@ func put(_ data: Data = Data(), _ path: String, in folder: URL) -> URL {
 }
 
 careTests()
+catalogueTests()
 controlsTests()
 gamesTests()
 messagesTests()
 monitorTests()
 nightTests()
 permissionTests()
-shopTests()
 unrealTests()
 zipTests()
 if CommandLine.arguments.count > 1 {
