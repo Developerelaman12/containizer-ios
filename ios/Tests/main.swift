@@ -38,6 +38,7 @@ messagesTests()
 monitorTests()
 nightTests()
 permissionTests()
+shopTests()
 unrealTests()
 zipTests()
 if CommandLine.arguments.count > 1 {

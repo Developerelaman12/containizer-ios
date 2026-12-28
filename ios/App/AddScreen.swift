@@ -18,8 +18,8 @@ struct AddScreen: View {
                     way(tr("Папка", "Folder"), tr("Если игра уже распакована.", "If the game is already unpacked.")) {
                         Button(tr("Выбрать папку", "Choose folder")) { choose(.folder) }.buttonStyle(Pill(filled: false))
                     }
-                    way(tr("Ещё нет игры?", "No game yet?"), tr("На itch.io много бесплатных. Скачивайте версию для Windows.", "itch.io has many free ones. Download the version for Windows.")) {
-                        Link(tr("Открыть itch.io", "Open itch.io"), destination: URL(string: "https://itch.io/games/free/platform-windows")!).buttonStyle(Pill(filled: false))
+                    way(tr("Ещё нет игры?", "No game yet?"), tr("В библиотеке тысячи бесплатных, с поиском и жанрами.", "The library has thousands of free ones, with search and genres.")) {
+                        Button(tr("Открыть библиотеку", "Open the library")) { model.screen = .shop }.buttonStyle(Pill(filled: false))
                     }
                 }
             }

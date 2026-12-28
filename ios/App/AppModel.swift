@@ -10,7 +10,7 @@ extension Places {
 
 @MainActor @Observable
 final class AppModel {
-    enum Screen { case games, details, phone, add }
+    enum Screen { case games, details, phone, add, shop }
     enum Adding: Equatable {
         case folder
         /// How much is unpacked, in percent.
@@ -48,6 +48,8 @@ final class AppModel {
     let art = Art(places: .standard)
     let engine = EngineChoice.engine
     let sounds = Sounds()
+    let shop = Shop()
+    let downloads = Downloads(.standard)
     let renewal = Renewal(signer: EngineChoice.signer, engine: EngineChoice.engine, places: .standard)
     private let pads = PadStore(.standard)
     private let settings = PerGame<GameSettings>(folder: Places.standard.support.appendingPathComponent("settings"))
@@ -56,6 +58,8 @@ final class AppModel {
 
     func start() async {
         phone = Phone.read()
+        downloads.arrived = { self.takeDownloaded() }
+        downloads.refused = { self.message = $0 }
         engine.prepare()
         await refresh()
         loading = false
@@ -67,12 +71,14 @@ final class AppModel {
         }
         if let early {
             add(early)
+            self.early = nil
         } else if let next, next.isFresh(Date()), let game = games.first(where: { $0.folder == next.folder }) {
             select(game)
             play(game)
         } else if let note, !note.away, !note.left {
             accident = games.first { $0.folder == note.folder }
         }
+        takeDownloaded()
         await renewal.look()
         if session == nil, message == nil { message = renewal.warning }
     }
@@ -95,13 +101,33 @@ final class AppModel {
         if loading { early = file } else { add(file) }
     }
 
+    /// Starts to bring an archive from a site. Says why it cannot.
+    func download(_ request: URLRequest, name: String, size: Int64) -> String? {
+        guard downloads.coming == nil else { return tr("Одна игра уже скачивается. Подождите её или отмените", "One game is being downloaded already. Wait for it or cancel it") }
+        // The archive and the game that is unpacked from it lie side by side for a while.
+        if let free = Phone.free(places), size > 0, Int(size) * 2 > free {
+            let need = (Int(size) * 2 - free) / 1_000_000_000 + 1
+            return tr("Не хватает места: освободите ещё \(need) ГБ", "Not enough space: free \(need) GB more")
+        }
+        downloads.start(request, name: name)
+        message = tr("Скачивание началось. Игра сама встанет на полку", "The download has started. The game goes to the shelf by itself")
+        return nil
+    }
+
+    /// Puts what has been downloaded on the shelf, as soon as nothing else is going on.
+    private func takeDownloaded() {
+        if !loading, session == nil, adding == nil, let archive = downloads.ready { add(archive, isDownloaded: true) }
+    }
+
     /// Takes a folder with a game or an archive.
-    func add(_ source: URL) {
+    func add(_ source: URL, isDownloaded: Bool = false) {
         guard session == nil, adding == nil else {
             session?.message = tr("Сначала выйдите из игры", "Leave the game first")
             return Self.forget(source)
         }
         let isFolder = source.hasDirectoryPath, places = places
+        // One that came through the app itself is of no use to anybody else.
+        func finish() { if isDownloaded { try? FileManager.default.removeItem(at: source) } }
         adding = isFolder ? .folder : .archive(0)
         let work = Task.detached {
             try Self.bring(source, places) { percent in
@@ -110,25 +136,39 @@ final class AppModel {
         }
         stop = work.cancel
         Task {
+            var isDone = false
             do {
                 let game = try await work.value
+                isDone = true
                 await change { [game] + $0.filter { $0.id != game.id } }
                 select(game)
                 screen = .details
-                if !isFolder { message = tr("Готово. Сам архив больше не нужен, его можно удалить", "Done. The archive is not needed any more, you can delete it") }
+                finish()
+                if isDownloaded { message = tr("Готово, игра на полке", "Done, the game is on the shelf") }
+                else if !isFolder { message = tr("Готово. Сам архив больше не нужен, его можно удалить", "Done. The archive is not needed any more, you can delete it") }
             } catch is CancellationError {
+                finish()
             } catch Library.AddError.noGame {
+                finish()
                 message = tr("Здесь нет Windows-игры, готовой к запуску. Установщики не подходят", "There is no Windows game here that is ready to run. Installers do not work")
             } catch Zip.Trouble.broken {
+                finish()
                 message = tr("Архив повреждён или скачался не до конца. Скачайте его ещё раз", "The archive is damaged or was not fully downloaded. Download it again")
             } catch is Zip.Trouble {
-                message = tr("Этот архив приложение не откроет. Распакуйте его в «Файлах» и добавьте папку", "The app cannot open this archive. Unpack it in Files and add the folder")
+                finish()
+                message = isDownloaded ? tr("Этот архив приложение не откроет. Попробуйте другую игру", "The app cannot open this archive. Try another game")
+                    : tr("Этот архив приложение не откроет. Распакуйте его в «Файлах» и добавьте папку", "The app cannot open this archive. Unpack it in Files and add the folder")
             } catch CocoaError.fileWriteOutOfSpace {
-                message = tr("На iPhone не хватает места для этой игры", "There is not enough space on the iPhone for this game")
+                // A downloaded one stays: the app tries again when it is opened the next time.
+                message = isDownloaded ? tr("Не хватает места, чтобы распаковать игру. Освободите его и откройте приложение снова", "There is not enough space to unpack the game. Free some and open the app again")
+                    : tr("На iPhone не хватает места для этой игры", "There is not enough space on the iPhone for this game")
             } catch {
+                finish()
                 message = tr("Не удалось добавить игру: \(error.localizedDescription)", "Could not add the game: \(error.localizedDescription)")
             }
             adding = nil
+            // One more may have come meanwhile. One that did not fit would only fail again.
+            if isDone { takeDownloaded() }
         }
     }
 
@@ -228,6 +268,7 @@ final class AppModel {
     func endSession() {
         session = nil
         renewal.hold = engine.used
+        takeDownloaded()
     }
 
     func forgetAccident() { accident = nil }

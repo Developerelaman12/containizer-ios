@@ -43,13 +43,18 @@ struct MainScreen: View {
             Busy(adding: adding, cancel: model.stopAdding)
         } else if model.screen == .add {
             AddScreen(model: model)
+        } else if model.screen == .shop {
+            ShopScreen(model: model)
         } else if let game {
             if model.screen == .details { Details(model: model, game: game).id(game.id) } else { Shelf(model: model, game: game) }
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 Text(tr("Игр пока нет", "No games yet")).font(.title)
                 Text(tr("Выберите архив или папку с Windows-игрой. Приложение само найдёт нужный файл и проверит, что может помешать запуску.", "Choose an archive or a folder with a Windows game. The app finds the right file by itself and checks what may keep the game from starting.")).font(.text)
-                Button(tr("Добавить игру", "Add a game")) { model.screen = .add }.buttonStyle(Pill())
+                HStack(spacing: 12) {
+                    Button(tr("Найти игру", "Find a game")) { model.screen = .shop }.buttonStyle(Pill())
+                    Button(tr("Добавить свою", "Add my own")) { model.screen = .add }.buttonStyle(Pill(filled: false))
+                }
             }
             .foregroundStyle(.line).containerRelativeFrame(.horizontal) { width, _ in width * 0.5 }
         }
@@ -94,10 +99,17 @@ private struct TopBar: View {
     var body: some View {
         HStack(spacing: 0) {
             Mark(color: dark ? .brand : .ink).frame(width: 44, height: 34).padding(.trailing, 12)
-            tab(tr("Игры", "Games"), selected: !phone && model.screen != .add) { model.screen = .games }
+            tab(tr("Игры", "Games"), selected: model.screen == .games || model.screen == .details) { model.screen = .games }
+            tab(tr("Библиотека", "Library"), selected: model.screen == .shop) { model.screen = .shop }.disabled(model.loading)
             tab(tr("Добавить", "Add"), selected: model.screen == .add) { model.screen = .add }.disabled(model.loading)
             tab(tr("Телефон", "Phone"), selected: phone) { model.screen = .phone }
-            Spacer()
+            Spacer(minLength: 8)
+            if let coming = model.downloads.coming, model.screen != .shop {
+                Button { model.screen = .shop } label: {
+                    Label(coming.percent.map { "\($0) %" } ?? "…", systemImage: "arrow.down").font(.strong).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).padding(.trailing, 14)
+            }
             Clock()
         }
         .foregroundStyle(dark ? Color.white : Color.ink)

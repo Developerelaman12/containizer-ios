@@ -22,6 +22,12 @@ enum Language: String, CaseIterable {
 
     /// Each one calls itself by its own name, so that it is found from any other.
     var name: String { self == .russian ? "Русский" : "English" }
+    /// How Russian letters sound, for the search among English names.
+    static let latin: [Character: String] = Dictionary(uniqueKeysWithValues: zip(
+        "абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
+        ["a", "b", "v", "g", "d", "e", "e", "zh", "z", "i", "i", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "h", "c", "ch", "sh", "sch", "", "y", "", "e", "yu", "ya"]
+    ))
+
     var locale: Locale { Locale(identifier: self == .russian ? "ru_RU" : "en_US") }
 }
 

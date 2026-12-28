@@ -35,7 +35,7 @@ final class Tour: XCTestCase {
         try tap("Выйти")
 
         try tap("Добавить")
-        try see("Выбрать архив", "adding")
+        try see("Открыть библиотеку", "adding")
         try tap("Телефон")
         try see("Процессор", "phone")
         try tap("Попробовать")
@@ -170,6 +170,34 @@ final class Tour: XCTestCase {
         try see("Процессор", "phone in Russian")
         try tap("English")
         try see("Processor", "phone in English again")
+    }
+
+    /// A game comes from the library to the shelf. By its name the last one: the others count on the shelf as it was.
+    @MainActor
+    func testVisitToTheLibrary() throws {
+        open(["STEP": "0", "NIGHT": "0", "SHOP": "http://127.0.0.1:8123/catalogue.json", "MESSAGE": "300"])
+        pictures = 90
+        app.tap()
+        try tap("Библиотека")
+        try see("Полярная ночь", "library")
+        try tap("18+")
+        try see("Вам есть 18 лет", "for adults")
+        XCTAssertFalse(app.buttons["Only for adults"].exists, "A game for adults is shown before the answer")
+        try tap("Нет")
+        try write("Only", in: app.textFields.firstMatch)
+        try see("Здесь такой игры нет", "nothing found")
+        app.textFields.firstMatch.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "\n")
+        try tap("Хорроры")
+        try see("Бумажная комета", "a genre")
+        try tap("Все")
+        try tap("Полярная ночь")
+        let links = app.webViews.links
+        try wait(for: links["Download for Mac"].firstMatch)
+        try picture("page of a game")
+        links["Download for Mac"].firstMatch.tap()
+        try see("не для Windows", "wrong file")
+        links["Download for Windows"].firstMatch.tap()
+        try see("Готово, игра на полке", "downloaded")
     }
 
     @MainActor private var app: XCUIApplication!

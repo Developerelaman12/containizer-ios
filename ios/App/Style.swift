@@ -111,6 +111,26 @@ struct Pill: ButtonStyle {
     }
 }
 
+/// A small pill, for one choice of many.
+struct Chip: ButtonStyle {
+    var chosen = false
+    /// Nil for the color of text on the background.
+    var tint: Color?
+    @Environment(\.night) private var night
+
+    func makeBody(configuration: Configuration) -> some View {
+        let tint = tint ?? (night ? .white : .ink)
+        configuration.label
+            .font(.strong).lineLimit(1).fixedSize()
+            .foregroundStyle(!chosen ? tint : tint == .white ? Color.ink : .white)
+            .padding(.horizontal, 16).frame(minHeight: 44)
+            .background(chosen ? tint : Color.clear, in: Capsule.round)
+            .overlay(Capsule.round.strokeBorder(tint, lineWidth: 2))
+            .contentShape(Capsule.round)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 /// A button over a game. Chosen ones are bright.
 struct Key: ButtonStyle {
     var chosen = false

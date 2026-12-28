@@ -28,8 +28,14 @@ do_boot() {
 }
 
 do_walk() {
-    rm -rf build/pictures
-    mkdir build/pictures
+    rm -rf build/pictures build/site
+    mkdir build/pictures build/site
+    # A small internet for the library: a list of games, the page of one and its archive.
+    cp "$(documents)/Inbox/polar.zip" build/site/polar-windows.zip
+    cp UITests/Site/* UITests/Samples/icon.png build/site
+    cp build/site/polar-windows.zip build/site/polar-mac.zip
+    python3 -m http.server 8123 --bind 127.0.0.1 --directory build/site >build/site.log 2>&1 &
+    trap "kill $!" EXIT
     TEST_RUNNER_PICTURES=$PWD/build/pictures xcode test-without-building -collect-test-diagnostics never
     # What another app has passed on is a copy.
     [ ! -e "$(documents)/Inbox/polar.zip" ] || { echo "The archive stayed after its game was taken" >&2; exit 1; }
