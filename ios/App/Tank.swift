@@ -52,7 +52,8 @@ private struct Water<Cover: View>: View, Animatable {
     var body: some View {
         cover
             .mask { Surface(level: level, time: time, open: false) }
-            .overlay { Surface(level: level, time: time * 0.8 + 2, open: false).fill(Color.brand.opacity(level < 1 ? 0.16 : 0)) }
+            // Another wave behind it. Over the cover it would take the color away again.
+            .background { Surface(level: min(level * 1.02 + 0.02, 1), time: time * 0.8 + 2, open: false).fill(Color.brand.opacity(level < 1 ? 0.35 : 0)) }
             .overlay {
                 Surface(level: level, time: time, open: true).stroke(Color.brand, lineWidth: 2.5)
                     .shadow(color: .brand, radius: 6).opacity(level < 0.995 ? 1 : 0)
@@ -183,6 +184,8 @@ struct Bar: View {
 
     private func label(_ color: Color) -> some View {
         Text(text).font(.heading).monospacedDigit().lineLimit(1).foregroundStyle(color).contentTransition(.numericText())
+            // Faster than the light: new numbers come twice a second.
+            .animation(.easeOut(duration: 0.2), value: text)
             .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
     }
 
