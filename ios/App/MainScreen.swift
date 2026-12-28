@@ -113,6 +113,8 @@ private struct TopBar: View {
             if let coming = model.downloads.coming, model.screen != .shop {
                 Button { model.screen = .shop } label: {
                     Label(coming.percent.map { "\($0) %" } ?? "…", systemImage: "arrow.down").font(.strong).monospacedDigit()
+                        // Only the light behind them moves: numbers that fade into each other cannot be read.
+                        .transaction { $0.animation = nil }
                         .padding(.horizontal, 14).frame(height: 34)
                         .background(alignment: .leading) {
                             GeometryReader { place in Color.brand.opacity(dark ? 0.45 : 0.8).frame(width: place.size.width * (coming.share ?? 0)) }
