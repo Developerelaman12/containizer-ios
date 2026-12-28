@@ -1,0 +1,45 @@
+# Puts the app's own sounds into the app of a release that nobody sees yet. Runs only by hand, after release.yml.
+# The sounds may be handed out only inside the app. They come as sounds.zip in the same draft and are taken away again.
+name: Sounds
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Name of the draft, for example v0.3
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Only a draft
+        run: test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+      - run: gh release download "$TAG" -p Containizer.ipa -p sounds.zip
+      - run: |
+          python3 - <<'P'
+          import zipfile
+          with zipfile.ZipFile("sounds.zip") as sounds, zipfile.ZipFile("Containizer.ipa", "a") as app:
+              there = app.namelist()
+              folder = next(n for n in there if n.count("/") == 2 and n.endswith(".app/Info.plist")).rsplit("/", 1)[0]
+              for name in sorted(sounds.namelist()):
+                  assert name.startswith("sound-") and "/" not in name and f"{folder}/{name}" not in there, name
+                  info = zipfile.ZipInfo(f"{folder}/{name}", sounds.getinfo(name).date_time)
+                  info.external_attr = 0o100644 << 16
+                  app.writestr(info, sounds.read(name), zipfile.ZIP_DEFLATED)
+          with zipfile.ZipFile("Containizer.ipa") as app:
+              assert app.testzip() is None
+              print(len(app.namelist()), "files")
+          P
+          sha256sum Containizer.ipa | tee sum
+      - run: |
+          gh release upload "$TAG" Containizer.ipa --clobber
+          gh release delete-asset "$TAG" sounds.zip --yes
+          gh release edit "$TAG" --notes "sha256: $(cut -d' ' -f1 sum)"
