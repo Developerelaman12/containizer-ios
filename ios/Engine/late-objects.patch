@@ -1,0 +1,54 @@
+--- a/dxmt/src/winemetal/unix/winemetal_unix.c	2026-12-29 00:38:41.724653213 +0600
++++ b/dxmt/src/winemetal/unix/winemetal_unix.c	2026-12-29 00:38:41.742653457 +0600
+@@ -289,6 +289,51 @@
+     g_wmt_rel[k].p = (uintptr_t)*obj; g_wmt_rel[k].cls = object_getClassName(*obj);
+     if (wmt_stale_probe_on() && strstr(g_wmt_rel[k].cls, "Buffer")) wmt_freed_set((uintptr_t)*obj, 1);   /* ml1156 */
+   }
++  /* Containizer: when a device goes away (every film has a device of its own), some of its small objects are
++   * still used for a moment by another thread, or are given up twice, and the game closes. So the last
++   * reference to such an object is given up 20 seconds later, and a second giving up in that time is dropped.
++   * Pictures, buffers and what a frame is drawn with are not held back: they are many and large. */
++  if (*obj) {
++    enum { LATE_SLOTS = 4096, LATE_TRIES = 16 };
++    static os_unfair_lock late_lock = OS_UNFAIR_LOCK_INIT;
++    static uintptr_t late_set[LATE_SLOTS];
++    static _Atomic unsigned late_said;
++    NSObject *late = *obj;
++    const uintptr_t late_p = (uintptr_t)late;
++    const char *late_name = object_getClassName(late);
++    const int late_kind = !strstr(late_name, "Texture") && !strstr(late_name, "Buffer") && !strstr(late_name, "Heap") &&
++        !strstr(late_name, "Drawable") && !strstr(late_name, "Encoder") && !strstr(late_name, "Descriptor") &&
++        (strstr(late_name, "Event") || strstr(late_name, "Queue") || strstr(late_name, "Listener") ||
++         strstr(late_name, "Fence") || strstr(late_name, "Layer") || !strncmp(late_name, "OS_", 3));
++    if (late_kind) {
++      unsigned at = (unsigned)((late_p >> 4) * 2654435761u) & (LATE_SLOTS - 1), n, room = LATE_SLOTS;
++      int waits = 0, kept = 0;
++      const int last = [late retainCount] == 1;
++      os_unfair_lock_lock(&late_lock);
++      for (n = 0; n < LATE_TRIES; n++) {
++        const unsigned i = (at + n) & (LATE_SLOTS - 1);
++        if (late_set[i] == late_p) { waits = 1; break; }
++        if (!late_set[i] && room == LATE_SLOTS) room = i;
++      }
++      if (!waits && last && room != LATE_SLOTS) { late_set[room] = late_p; kept = 1; }
++      os_unfair_lock_unlock(&late_lock);
++      if (waits && last) {
++        if (atomic_fetch_add(&late_said, 1) < 40)
++          fprintf(stderr, "[late] a second release of %s %p is dropped\n", late_name, (void *)late_p);
++        return STATUS_SUCCESS;
++      }
++      if (kept) {
++        const unsigned slot = room;
++        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
++          os_unfair_lock_lock(&late_lock);
++          late_set[slot] = 0;
++          os_unfair_lock_unlock(&late_lock);
++          [late release];
++        });
++        return STATUS_SUCCESS;
++      }
++    }
++  }
+   [*obj release];
+   return STATUS_SUCCESS;
+ }
