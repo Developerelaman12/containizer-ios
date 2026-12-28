@@ -7,6 +7,8 @@ final class PadEditor {
     private(set) var selected: Int?
     var pad: Pad? { selected.flatMap { controls.pads.indices.contains($0) ? controls.pads[$0] : nil } }
 
+    /// The next touch tells where the selected button of `Keys.spot` clicks.
+    private(set) var aiming = false
     /// The selected control follows the finger now.
     private(set) var moving = false
     /// The layout before `reset`, until something else is changed.
@@ -21,8 +23,19 @@ final class PadEditor {
         self.changed = changed
     }
 
+    func aim() {
+        guard pad?.key == Keys.spot else { return }
+        aiming = true
+        changed()
+    }
+
     func down(_ id: Int, _ x: Double, _ y: Double) {
         guard finger == nil else { return }
+        if aiming {
+            aiming = false
+            let at = controls.part(x, y)
+            return change { var pad = $0; (pad.spotX, pad.spotY) = (at.x, at.y); return pad }
+        }
         selected = controls.find(x, y, among: controls.pads)
         if let pad {
             let c = controls.circle(pad)
@@ -68,6 +81,7 @@ final class PadEditor {
             var pad = $0
             if Keys.isStick(key) != Keys.isStick(pad.key) { pad.radius = Self.radius(key) }
             pad.key = key
+            if key != Keys.spot { (pad.spotX, pad.spotY) = (nil, nil) }
             return pad
         }
     }
@@ -87,6 +101,7 @@ final class PadEditor {
 
     func remove() {
         guard let at = selected else { return }
+        aiming = false
         var pads = controls.pads
         pads.remove(at: at)
         (selected, before) = (nil, nil)

@@ -286,6 +286,44 @@ func controlsTests() {
         editor.add(Keys.letter("R"))
         check(!editor.canReturn, "can still return")
     }
+    test("a button clicks at the place of the picture that the player has chosen") {
+        let c = make()
+        let editor = PadEditor(c) {}
+        editor.add(Keys.spot)
+        let button = at(c, Keys.spot)
+        // Until a place is chosen it is the middle of the picture.
+        down(c, 1, button.x, button.y)
+        c.up(1, 0.1)
+        equal(take(), [.point(x: 0.5, y: 0.5), .mouse(button: 0, down: true), .mouse(button: 0, down: false)])
+        // The picture of 16:9 is 693 points wide here and begins 86.5 points from the left.
+        editor.down(1, button.x, button.y)
+        editor.up(1)
+        editor.aim()
+        check(editor.aiming, "waits for the place")
+        editor.down(2, 86.5 + 693.0 / 4, 390.0 * 3 / 4)
+        editor.up(2)
+        check(!editor.aiming, "the place is taken")
+        let pad = c.pads.first { $0.key == Keys.spot }!
+        check(abs(pad.spotX! - 0.25) < 0.01 && abs(pad.spotY! - 0.75) < 0.001, "the place is \(pad.spotX!), \(pad.spotY!)")
+        check(abs(c.spot(of: pad).x - (86.5 + 693.0 / 4)) < 1 && abs(c.spot(of: pad).y - 292.5) < 1, "it is drawn where it was chosen")
+        // The button itself has not moved, and it clicks there now.
+        equal(at(c, Keys.spot), button)
+        down(c, 3, button.x, button.y)
+        equal(take().last, .mouse(button: 0, down: true))
+        check(c.pressed.contains(Keys.spot), "the button looks pressed")
+        c.up(3, 0.2)
+        equal(take(), [.mouse(button: 0, down: false)])
+        // It is kept with the layout, and an old layout without places still opens.
+        let kept = try JSONDecoder().decode([Pad].self, from: JSONEncoder().encode(c.pads))
+        equal(kept, c.pads)
+        let old = try JSONDecoder().decode([Pad].self, from: Data("[{\"key\":32,\"x\":10,\"y\":10,\"radius\":30}]".utf8))
+        equal(old, [Pad(Keys.space, 10, 10, 30)])
+        // Another key forgets the place.
+        editor.down(4, button.x, button.y)
+        editor.up(4)
+        editor.setKey(Keys.space)
+        equal(c.pads.last?.spotX, nil)
+    }
 }
 
 extension Input: Hashable {

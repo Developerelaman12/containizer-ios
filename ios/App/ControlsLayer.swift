@@ -23,6 +23,9 @@ struct ControlsLayer: View {
         return HStack(spacing: 0) {
             if let pad {
                 button(tr("Клавиша: \(Keys.name(pad.key))", "Key: \(Keys.name(pad.key))")) { use = editor.setKey }
+                if pad.key == Keys.spot {
+                    button(editor.aiming ? tr("Коснитесь места", "Touch the place") : tr("Выбрать место", "Choose the place")) { editor.aim() }
+                }
                 button("−", spoken: tr("Меньше", "Smaller")) { editor.resize(-4) }
                 button("+", spoken: tr("Больше", "Larger")) { editor.resize(4) }
                 switch pad.only {
@@ -188,6 +191,19 @@ final class ControlsView: UIView {
                 let c = controls.circle(pad)
                 UIColor(Color.brand).setStroke()
                 ring(c, c.radius + 4, 4).stroke()
+                if pad.key == Keys.spot {
+                    // Where it clicks: a small target on the picture, tied to the button by a thin line.
+                    let at = controls.spot(of: pad)
+                    let line = UIBezierPath()
+                    line.move(to: CGPoint(x: c.x, y: c.y))
+                    line.addLine(to: CGPoint(x: at.x, y: at.y))
+                    line.lineWidth = 1
+                    line.stroke(with: .normal, alpha: 0.5)
+                    ring(Circle(x: at.x, y: at.y, radius: 0), 12, 3).stroke()
+                    UIColor(Color.brand).setFill()
+                    UIBezierPath(ovalIn: CGRect(x: at.x - 3, y: at.y - 3, width: 6, height: 6)).fill()
+                    if editor.aiming { label(Circle(x: controls.width / 2, y: 92, radius: 400), tr("Коснитесь места на экране, куда кнопка будет нажимать.", "Touch the place on the screen where the button will click."), false) }
+                }
             } else {
                 label(Circle(x: controls.width / 2, y: 92, radius: 400), tr("Тяните кнопку, чтобы передвинуть. Коснитесь, чтобы изменить.", "Drag a button to move it. Tap it to change it."), false)
             }

@@ -33,7 +33,7 @@ final class Controls {
     private let send: (Input) -> Void
 
     private final class Finger {
-        enum Work { case stick(key: Int, circle: Circle), button(Int), picture(Touch) }
+        enum Work { case stick(key: Int, circle: Circle), button(Int), spot, picture(Touch) }
         let work: Work
         // A stick.
         var push = (x: 0.0, y: 0.0)
@@ -111,7 +111,13 @@ final class Controls {
 
     /// Codes of the pressed buttons.
     var pressed: Set<Int> {
-        Set(fingers.values.compactMap { if case .button(let key) = $0.work { return key } else { return nil } })
+        Set(fingers.values.compactMap {
+            switch $0.work {
+            case .button(let key): return key
+            case .spot: return Keys.spot
+            default: return nil
+            }
+        })
     }
 
     /// Time is in seconds. Returns true if the player wants the menu.
@@ -130,6 +136,11 @@ final class Controls {
                 let finger = Finger(.stick(key: pad.key, circle: circle(pad)), x, y, time)
                 fingers[id] = finger
                 push(finger, x, y)
+            } else if pad.key == Keys.spot {
+                // The pointer jumps there and the left button goes down, as if the finger were at that place.
+                send(.point(x: pad.spotX ?? 0.5, y: pad.spotY ?? 0.5))
+                send(.mouse(button: 0, down: true))
+                fingers[id] = Finger(.spot, x, y, time)
             } else {
                 // Two fingers on one key are one press.
                 if !held.contains(pad.key) { button(pad.key, true) }
@@ -147,7 +158,7 @@ final class Controls {
         guard let finger = fingers[id] else { return }
         switch finger.work {
         case .stick: push(finger, x, y)
-        case .button: break
+        case .button, .spot: break
         case .picture(let mode):
             if hypot(x - finger.startX, y - finger.startY) > Self.tapDistance { finger.dragged = true }
             if mode == .pointer {
@@ -170,6 +181,7 @@ final class Controls {
         switch finger.work {
         case .stick: hold(finger, [])
         case .button(let key): if !held.contains(key) { button(key, false) }
+        case .spot: send(.mouse(button: 0, down: false))
         case .picture(.pointer): send(.mouse(button: 0, down: false))
         case .picture(.camera):
             if !finger.dragged && time - finger.start < Self.tapTime {
@@ -224,8 +236,20 @@ final class Controls {
     }
 
     private func point(_ x: Double, _ y: Double) {
+        let at = part(x, y)
+        send(.point(x: at.x, y: at.y))
+    }
+
+    /// A point of the screen as a part of the picture, 0...1.
+    func part(_ x: Double, _ y: Double) -> (x: Double, y: Double) {
         let w = min(width, height * picture), h = w / picture
-        send(.point(x: max(0, min((x - (width - w) / 2) / w, 1)), y: max(0, min((y - (height - h) / 2) / h, 1))))
+        return (max(0, min((x - (width - w) / 2) / w, 1)), max(0, min((y - (height - h) / 2) / h, 1)))
+    }
+
+    /// Where on the screen a button of `Keys.spot` clicks.
+    func spot(of pad: Pad) -> (x: Double, y: Double) {
+        let w = min(width, height * picture), h = w / picture
+        return ((width - w) / 2 + (pad.spotX ?? 0.5) * w, (height - h) / 2 + (pad.spotY ?? 0.5) * h)
     }
 
     private static let deadZone = 0.25, tapDistance = 10.0, tapTime = 0.25

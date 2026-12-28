@@ -7,6 +7,8 @@ enum Keys {
     static let arrowLeft = 0x25, arrowUp = 0x26, arrowRight = 0x27, arrowDown = 0x28
     static let wheelUp = 0x100, wheelDown = 0x101
     static let stickWasd = 0x110, stickArrows = 0x111
+    /// A click with the left button at a place of the picture that the player has chosen.
+    static let spot = 0x120
 
     static func isStick(_ code: Int) -> Bool { code == stickWasd || code == stickArrows }
     static func letter(_ c: Character) -> Int { Int(c.asciiValue!) }
@@ -15,7 +17,7 @@ enum Keys {
     static var sections: [(title: String, codes: [Int])] { [
         // Space, Enter, Tab, Shift, Ctrl, Alt, Esc, Backspace.
         (tr("Частые", "Common"), [space, 0x0D, 0x09, shift, 0x11, 0x12, escape, 0x08]),
-        (tr("Мышь", "Mouse"), [leftButton, rightButton, middleButton, wheelUp, wheelDown]),
+        (tr("Мышь", "Mouse"), [leftButton, rightButton, middleButton, spot, wheelUp, wheelDown]),
         (tr("Ходьба (стик)", "Walking (stick)"), [stickWasd, stickArrows]),
         (tr("Буквы", "Letters"), Array(0x41...0x5A)),
         (tr("Цифры", "Digits"), Array(0x31...0x39) + [0x30]),
@@ -31,6 +33,7 @@ enum Keys {
         case middleButton: return tr("СКМ", "MMB")
         case wheelUp: return tr("Колесо ↑", "Wheel ↑")
         case wheelDown: return tr("Колесо ↓", "Wheel ↓")
+        case spot: return tr("В точку", "Spot")
         case stickWasd: return "WASD"
         case stickArrows: return tr("Стрелки", "Arrows")
         case space: return tr("Пробел", "Space")
@@ -66,6 +69,8 @@ struct Pad: Codable, Equatable {
     var x, y, radius: Double
     /// Shown only while fingers work this way; nil means always.
     var only: Touch?
+    /// Where a button of `Keys.spot` clicks, 0...1 over the picture; the middle until the player has chosen.
+    var spotX, spotY: Double?
 
     init(_ key: Int, _ x: Double, _ y: Double, _ radius: Double, _ only: Touch? = nil) {
         (self.key, self.x, self.y, self.radius, self.only) = (key, x, y, radius, only)
