@@ -16,7 +16,8 @@ struct Work: Equatable {
             let words = String(decoding: log[from...].prefix(120), as: UTF8.self).split(separator: " ")
             guard words.count > 11, words[2] == "frames", words[9] == "busy", let frames = Double(words[1]), frames > 0,
                   let time = Double(words[4]), let busy = Double(words[10]) else { continue }
-            all.append(Work(seconds: time / 1000, frame: busy / frames))
+            // Fewer than 5 frames per second is a pause or a loading, and it may last for hours.
+            all.append(Work(seconds: min(time / 1000, frames / 5), frame: busy / frames))
         }
         return all
     }

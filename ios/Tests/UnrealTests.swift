@@ -14,6 +14,8 @@ func unrealTests() {
         err:   [gpu-perf] ml1254 64 fra
         """
         equal(Work.read(Data(log.utf8)), [Work(seconds: 2.889, frame: 2871.0 / 64), Work(seconds: 1.07, frame: 5)])
+        // The player had a long break.
+        equal(Work.read(Data("[gpu-perf] ml1254 64 frames in 900000 ms (0.1 fps): GPU busy 640 ms = 0%".utf8)), [Work(seconds: 12.8, frame: 10)])
         // Also from the middle of a longer one, whose numbers do not start at 0.
         equal(Work.read(Data(("x" + log).utf8).dropFirst()).count, 2)
         equal(Work.read(Data()), [])
