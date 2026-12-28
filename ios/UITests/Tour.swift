@@ -190,6 +190,8 @@ final class Tour: XCTestCase {
         try tap("Хорроры")
         try see("Бумажная комета", "a genre")
         try tap("Все")
+        app.swipeUp()
+        try see("Полярная ночь", "shelves")
         try tap("Полярная ночь")
         let links = app.webViews.links
         try wait(for: links["Download for Mac"].firstMatch)

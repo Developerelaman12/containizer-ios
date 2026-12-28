@@ -58,7 +58,14 @@ struct Catalogue {
         }
     }
 
+    /// The beginning of one section, for the first page.
+    struct Shelf: Equatable, Identifiable {
+        let id: Section
+        var games: [ShopGame]
+    }
+
     let games: [ShopGame]
+    let shelves: [Shelf]
     /// The titles as `find` compares them.
     private let titles: [String]
 
@@ -68,6 +75,25 @@ struct Catalogue {
         let games = games.filter { known.insert($0.page).inserted }
         self.games = games
         titles = games.map { Self.plain($0.title) }
+        shelves = Self.shelves(games)
+    }
+
+    /// Every game stands on one shelf only: many have three genres and would be everywhere.
+    private static func shelves(_ games: [ShopGame], room: Int = 14) -> [Shelf] {
+        var shelves: [Section: [ShopGame]] = [:]
+        for game in games where game.adult != true {
+            let places = game.checked == true ? [Section.checked] : Genre.allCases.filter { game.genres.contains($0.rawValue) }.map(Section.genre)
+            if let place = places.first(where: { shelves[$0, default: []].count < room }) { shelves[place, default: []].append(game) }
+        }
+        return Section.list.compactMap { section in shelves[section].map { Shelf(id: section, games: $0) } }
+    }
+
+    /// One of the best games, another one every day.
+    func gameOfTheDay(_ day: Date = Date(), in zone: TimeZone = .current) -> ShopGame? {
+        let best = games.filter { $0.adult != true && $0.picture != nil }.prefix(60)
+        guard !best.isEmpty else { return nil }
+        let days = Int((day.timeIntervalSince1970 + Double(zone.secondsFromGMT(for: day))) / 86400)
+        return best[days % best.count]
     }
 
     /// A game that cannot be read does not take the others with it.

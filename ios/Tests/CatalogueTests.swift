@@ -35,6 +35,26 @@ func catalogueTests() {
         for section in Catalogue.Section.list where section != .adult { check(!titles("", section).contains("Night Office"), "\(section)") }
         equal(titles("night"), [])
     }
+    test("the first page has every game once and none for adults") {
+        func game(_ name: String, _ genres: [String], checked: Bool? = nil, adult: Bool? = nil) -> ShopGame {
+            ShopGame(title: name, page: URL(string: "https://a.itch.io/\(name)")!, picture: URL(string: "https://a.itch.io/\(name).png"), genres: genres, checked: checked, adult: adult)
+        }
+        let many = (0..<20).map { game("h\($0)", ["puzzle", "horror"]) }
+        let list = Catalogue([game("tried", ["horror"], checked: true), game("grown", ["horror"], adult: true)] + many + [game("none", [])])
+        equal(list.shelves.map(\.id), [.checked, .genre(.horror), .genre(.puzzle)])
+        equal(list.shelves.map(\.games.count), [1, 14, 6])
+        let shown = list.shelves.flatMap(\.games).map(\.title)
+        equal(shown.count, Set(shown).count)
+        check(!shown.contains("grown"), "a game for adults is on a shelf")
+        equal(Catalogue([]).shelves, [])
+        // The day changes at midnight of the player.
+        let bishkek = TimeZone(secondsFromGMT: 6 * 3600)!, noon = Date(timeIntervalSince1970: 1_798_437_600)
+        let days = (0..<22).map { list.gameOfTheDay(noon.addingTimeInterval(Double($0) * 86400), in: bishkek)?.title }
+        equal(Set(days).count, 22)
+        check(!days.contains("grown"), "a game for adults is the game of the day")
+        equal(list.gameOfTheDay(noon.addingTimeInterval(3600), in: bishkek), list.gameOfTheDay(noon, in: bishkek))
+        equal(Catalogue([]).gameOfTheDay(), nil)
+    }
     test("a list from the internet is read, and a bad entry harms nobody") {
         let file = """
         {"made":"2026-12-28","later":1,"games":[

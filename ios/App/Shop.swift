@@ -26,6 +26,9 @@ final class Shop {
 
     var found: [ShopGame] { section == .adult && !adults ? [] : catalogue?.find(words, in: section) ?? [] }
 
+    /// Nothing is chosen yet.
+    var isFront: Bool { section == .all && words.allSatisfy(\.isWhitespace) }
+
     /// Shows the old list at once and asks for the new one, which comes once a day.
     func open() async {
         let file = file

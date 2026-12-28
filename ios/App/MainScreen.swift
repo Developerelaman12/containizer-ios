@@ -5,15 +5,15 @@ struct MainScreen: View {
     let model: AppModel
 
     var body: some View {
-        let game = model.game, phone = model.screen == .phone
+        let game = model.game, phone = model.screen == .phone, shop = model.screen == .shop
         ZStack {
             if model.session?.phase == .playing {
                 // A game needs all the memory there is.
                 Color.black.ignoresSafeArea()
             } else if model.night {
-                Sky(color: phone ? .brand : game?.paint.field ?? .brand, still: model.session != nil).transition(.opacity)
+                Sky(color: phone || shop ? .brand : game?.paint.field ?? .brand, still: model.session != nil).transition(.opacity)
             } else {
-                (phone ? Color.black : game?.paint.field ?? .brand)
+                (phone || shop ? Color.black : game?.paint.field ?? .brand)
                     .ignoresSafeArea()
                     .animation(.easeInOut(duration: 0.3), value: game?.id)
                     .transition(.opacity)
@@ -44,7 +44,8 @@ struct MainScreen: View {
         } else if model.screen == .add {
             AddScreen(model: model)
         } else if model.screen == .shop {
-            ShopScreen(model: model)
+            // Its covers have all the colors already, so the rest is dark even by day.
+            ShopScreen(model: model).environment(\.night, true)
         } else if let game {
             if model.screen == .details { Details(model: model, game: game).id(game.id) } else { Shelf(model: model, game: game) }
         } else {
@@ -94,7 +95,7 @@ private struct TopBar: View {
     let model: AppModel
 
     private var phone: Bool { model.screen == .phone }
-    private var dark: Bool { phone || model.night }
+    private var dark: Bool { phone || model.screen == .shop || model.night }
 
     var body: some View {
         HStack(spacing: 0) {
