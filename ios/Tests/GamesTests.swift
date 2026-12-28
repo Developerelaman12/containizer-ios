@@ -250,7 +250,8 @@ func gamesTests() {
         // Unreal packs its files.
         let packed = plan(gb, engine: .unreal)
         equal(packed.settings["swap-mode"], "2")
-        equal(packed.environment["DXMT_CONFIG"], "d3d11.mipClampBC=1")
+        // With the other setting the engine would leave pictures unpacked.
+        equal(["MADEIRA_DXMT_BC_ASTC", "MADEIRA_DXMT_ASTC_CLAMP", "DXMT_CONFIG"].map { packed.environment[$0] }, ["1", "1", nil])
         equal(plan(4 * gb, engine: .unreal).environment["DXMT_CONFIG"], "d3d11.mipClampBC=2")
         equal(plan(gb, .x86, engine: .unreal).settings["swap-mb"], nil)
         // The iPhone must not run out of storage.

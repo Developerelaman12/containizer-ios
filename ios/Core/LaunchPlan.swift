@@ -123,11 +123,13 @@ struct LaunchPlan: Equatable {
             }
             if !room.readsPacked {
                 // Pictures are packed again in the way of the iPhone, and large ones lose the finest of their sizes, which
-                // is hardly seen on such a small screen. This works for those that come at once with their data.
+                // is hardly seen on such a small screen.
                 environment["MADEIRA_DXMT_BC_ASTC"] = "1"
                 environment["MADEIRA_DXMT_ASTC_CLAMP"] = "1"
-                // The rest stay unpacked, so they lose two sizes to be as small. For a game with few files one is enough.
-                environment["DXMT_CONFIG"] = "d3d11.mipClampBC=\(room.isTight ? 2 : 1)"
+                // With this setting only those are packed that come at once with their data. The rest stay unpacked and lose
+                // two sizes to be as small. A picture with a single size cannot lose any: the menus and portraits of an Unreal
+                // game with few files took 1.1 GB instead of 0.3 and ended it. There all are packed.
+                if room.isTight { environment["DXMT_CONFIG"] = "d3d11.mipClampBC=2" }
             }
         }
         // What a kind of games needs is said above. This is for single games.
