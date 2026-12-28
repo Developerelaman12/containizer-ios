@@ -31,6 +31,12 @@ final class Shop {
     /// Nothing is chosen yet.
     var isFront: Bool { section == .all && words.allSatisfy(\.isWhitespace) }
 
+    /// A game is about to start and needs all the memory. The list lies in a file and comes back from there.
+    func rest() {
+        catalogue = nil
+        ShopPictures.forget()
+    }
+
     /// Shows the old list at once and asks for the new one, which comes once a day.
     func open() async {
         let file = file
@@ -58,6 +64,8 @@ enum ShopPictures {
     private static let known: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
         cache.countLimit = 300
+        // Those over the whole screen take several megabytes each.
+        cache.totalCostLimit = 100_000_000
         return cache
     }()
 
@@ -82,7 +90,7 @@ enum ShopPictures {
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
             return UIImage(cgImage: image)
         }.value
-        if let picture { known.setObject(picture, forKey: name) }
+        if let picture { known.setObject(picture, forKey: name, cost: (picture.cgImage?.bytesPerRow ?? 0) * (picture.cgImage?.height ?? 0)) }
         return picture
     }
 

@@ -305,6 +305,7 @@ final class AppModel {
     func play(_ game: Game) {
         guard session == nil else { return }
         accident = nil
+        shop.rest()
         sounds.play(.play)
         renewal.hold = true
         session = Session(game, place: .game(engine), pads: pads, settings: settings, places: places, ready: renewal.handOver)
