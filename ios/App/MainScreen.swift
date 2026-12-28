@@ -31,7 +31,8 @@ struct MainScreen: View {
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: model.landed ? .identity : .opacity))
             }
             if let game = model.accident {
-                FailureView(failure: .closedBySystem, isCured: model.isCured, details: "", retry: { model.play(game) }, close: model.forgetAccident)
+                FailureView(failure: .closedBySystem, isCured: model.isCured, details: "",
+                            report: { await ReportSender.send(game: game.title, failure: .closedBySystem, details: "", lastTime: true) }, retry: { model.play(game) }, close: model.forgetAccident)
             }
         }
         .environment(\.night, model.night)

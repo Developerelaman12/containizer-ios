@@ -60,7 +60,8 @@ struct GameScreen: View {
             .padding(.bottom, 40).frame(maxHeight: .infinity, alignment: .bottom)
         case .reopen: Reopen(session: session, close: close)
         case .failed(let failure):
-            FailureView(failure: failure, isCured: session.isCured, details: session.details, retry: { session.retry() }, close: close)
+            FailureView(failure: failure, isCured: session.isCured, details: session.details,
+                        report: { [details = session.details, title = session.game?.title ?? ""] in await ReportSender.send(game: title, failure: failure, details: details, lastTime: false) }, retry: { session.retry() }, close: close)
         }
     }
 }
@@ -168,6 +169,8 @@ struct FailureView: View {
     let failure: Failure
     var isCured = false
     let details: String
+    /// Sends a report about this end; the number of the report comes back.
+    var report: (() async -> Int?)?
     let retry: () -> Void
     let close: () -> Void
     @State private var open = false
@@ -183,6 +186,7 @@ struct FailureView: View {
                     if !details.isEmpty { Button(tr("Подробности", "Details")) { open.toggle() }.buttonStyle(Key()) }
                 }
                 .padding(.top, 8)
+                if let report { ReportButton(send: report) }
                 if open { Text(details).font(.system(size: 11, design: .monospaced)).opacity(0.7).textSelection(.enabled) }
             }
             .foregroundStyle(.white).frame(width: 520, alignment: .leading)
