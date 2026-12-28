@@ -209,6 +209,10 @@ final class WineEngine: Engine {
         } catch {
             LogStore.shared.log("no settings for Unreal: \(error)", level: .error)
         }
+        if plan.game.report.engine == .unreal {
+            let faster = Unreal.raiseFrames(for: plan.game, places)
+            if !faster.isEmpty { LogStore.shared.log("the game's own limit of frames raised to 60: \(faster.map(\.path))") }
+        }
 
         wine_exit_status_reset()
         guard wineserver_start(folder) == 0 else { throw failed }

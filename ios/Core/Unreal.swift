@@ -154,6 +154,40 @@ enum Unreal {
         return files
     }
 
+    /// `text` of GameUserSettings.ini without a limit of frames below `most`. Games measure the "computer" at their
+    /// first start and often choose 30 frames, though the phone can show twice as many. The menu over the game is
+    /// the place to choose fewer.
+    static func faster(_ text: String, most: Int = 60) -> String {
+        // By hand: Swift takes the two signs of a Windows line end for one letter.
+        var lines: [String.UnicodeScalarView.SubSequence] = [], rest = text.unicodeScalars[...]
+        while let cut = rest.firstIndex(of: "\n") { lines.append(rest[..<cut]); rest = rest[rest.index(after: cut)...] }
+        lines.append(rest)
+        return lines.map { piece -> String in
+            let line = String(String.UnicodeScalarView(piece))
+            let end = piece.last == "\r" ? "\r" : ""
+            let pair = line.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "=", maxSplits: 1)
+            guard pair.count == 2, pair[0].lowercased() == "frameratelimit", let limit = Double(pair[1]), limit > 0, limit < Double(most) else { return line }
+            return "\(pair[0])=\(most).000000\(end)"
+        }.joined(separator: "\n")
+    }
+
+    /// To be called before the game starts. Gives back the files that were changed.
+    @discardableResult
+    static func raiseFrames(for game: Game, _ places: Places, user: String = NSUserName()) -> [URL] {
+        guard let project = project(of: game) else { return [] }
+        let home = places.windows.appendingPathComponent("drive_c/users/\(user)", isDirectory: true)
+        let config = ["AppData", "Local", project, "Saved", "Config"].reduce(home, find)
+        return ["Windows", "WindowsNoEditor"].compactMap { name -> URL? in
+            let file = config.appendingPathComponent(name, isDirectory: true).appendingPathComponent("GameUserSettings.ini")
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            let encoding: String.Encoding = data.starts(with: [0xFF, 0xFE]) ? .utf16 : .utf8
+            guard let old = String(data: data, encoding: encoding) else { return nil }
+            let new = faster(old)
+            guard new != old, let out = new.data(using: encoding), (try? out.write(to: file, options: .atomic)) != nil else { return nil }
+            return file
+        }
+    }
+
     /// The player has set the size of the 3D world in the menu of the game.
     private static func choosesSharpness(in folder: URL) -> Bool {
         let file = folder.appendingPathComponent("GameUserSettings.ini")

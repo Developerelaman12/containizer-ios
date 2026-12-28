@@ -52,6 +52,12 @@ func unrealTests() {
         equal(Unreal.project(of: game), "Night")
         equal(Unreal.project(of: Game(title: "B", folder: "B", exe: "B/b.exe", report: report)), nil)
     }
+    test("an Unreal game is not held at 30 frames") {
+        equal(Unreal.faster("[A]\r\nFrameRateLimit=30.000000\r\nB=1\r\n"), "[A]\r\nFrameRateLimit=60.000000\r\nB=1\r\n")
+        equal(Unreal.faster("FrameRateLimit=30.000000\nB=1"), "FrameRateLimit=60.000000\nB=1")
+        // No limit, a higher one and other lines stay.
+        for text in ["FrameRateLimit=0.000000\r\n", "FrameRateLimit=120.000000\r\n", "FrameRateLimit=60.000000", "MyFrameRateLimit=30\r\n", ""] { equal(Unreal.faster(text), text) }
+    }
     test("the settings of an Unreal game keep what the player wrote") {
         let ours = ["r.A": "1", "r.B": "2"]
         equal(Unreal.merged("", ours, before: [:]), "[SystemSettings]\r\nr.A=1\r\nr.B=2\r\n")
