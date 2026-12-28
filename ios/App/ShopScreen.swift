@@ -52,7 +52,7 @@ struct ShopScreen: View {
                         Button(tr("Искать на Game Jolt", "Search Game Jolt")) { open(gameJolt) }.buttonStyle(Pill(filled: false))
                     }
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14)], alignment: .leading, spacing: 16) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14, alignment: .top)], alignment: .leading, spacing: 16) {
                         ForEach(found) { game in Card(game: game) { open(game.page) } }
                     }
                     if shop.section == .adult {

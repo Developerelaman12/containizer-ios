@@ -1,6 +1,6 @@
 {"made": "2026-12-28", "games": [
   {"title": "Полярная ночь", "page": "http://127.0.0.1:8123/polar.html", "picture": "http://127.0.0.1:8123/icon.png", "genres": ["adventure"], "checked": true},
-  {"title": "Бумажная комета", "page": "http://127.0.0.1:8123/polar.html", "genres": ["horror"]},
+  {"title": "Бумажная комета", "page": "http://127.0.0.1:8123/polar.html?1", "genres": ["horror"]},
   {"title": "Rocket Yard: A Very Long Name That Needs Two Lines And More", "page": "http://127.0.0.1:8123/polar.html?2", "picture": "http://127.0.0.1:8123/icon.png", "genres": ["simulation"]},
   {"title": "Only for adults", "page": "http://127.0.0.1:8123/polar.html?3", "genres": ["horror"], "adult": true}
 ]}

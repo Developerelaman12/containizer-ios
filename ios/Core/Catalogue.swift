@@ -62,7 +62,10 @@ struct Catalogue {
     /// The titles as `find` compares them.
     private let titles: [String]
 
+    /// Every page comes once: the screen loses cards that look the same to it.
     init(_ games: [ShopGame]) {
+        var known = Set<URL>()
+        let games = games.filter { known.insert($0.page).inserted }
         self.games = games
         titles = games.map { Self.plain($0.title) }
     }

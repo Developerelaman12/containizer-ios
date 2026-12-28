@@ -40,7 +40,8 @@ func catalogueTests() {
         {"made":"2026-12-28","later":1,"games":[
           {"title":"MiSide","page":"https://aihasto.itch.io/miside","picture":"https://img.itch.zone/a/315x250%23c/b%2F.jpg","genres":["horror","new-one"],"checked":true},
           {"title":"No page","genres":[]},
-          {"title":"Plain","page":"https://a.itch.io/b","genres":[],"adult":true}
+          {"title":"Plain","page":"https://a.itch.io/b","genres":[],"adult":true},
+          {"title":"Plain again","page":"https://a.itch.io/b","genres":[]}
         ]}
         """
         let read = try Catalogue(Data(file.utf8))
