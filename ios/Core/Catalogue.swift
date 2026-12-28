@@ -145,6 +145,20 @@ enum Offer: Equatable {
         }
     }
 
+    /// The first bytes of a file say what it is, whatever its author has called it.
+    init(name: String, start: Data) {
+        let byName = Offer(name: name)
+        if start.starts(with: [0x50, 0x4B]) {
+            self = [.otherArchive, .unknown].contains(byName) ? .archive : byName
+        } else if start.starts(with: Array("Rar!".utf8)) || start.starts(with: [0x37, 0x7A, 0xBC, 0xAF]) || start.starts(with: [0x1F, 0x8B]) {
+            self = byName == .otherSystem ? byName : .otherArchive
+        } else if start.starts(with: Array("MZ".utf8)) {
+            self = .program
+        } else {
+            self = byName == .archive ? .unknown : byName
+        }
+    }
+
     /// Why the app does not take it. Nil if it does.
     var trouble: String? {
         switch self {

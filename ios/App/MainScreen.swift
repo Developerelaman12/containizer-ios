@@ -25,6 +25,11 @@ struct MainScreen: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 12)
             .ignoresSafeArea(edges: .bottom)
+            if let chosen = model.shop.chosen, model.session == nil {
+                GamePage(model: model, game: chosen).id(chosen.id)
+                    // Without a way out of its own: at the end only the cover is left of it, and that is on the shelf already.
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)), removal: model.landed ? .identity : .opacity))
+            }
             if let game = model.accident {
                 FailureView(failure: .closedBySystem, isCured: model.isCured, details: "", retry: { model.play(game) }, close: model.forgetAccident)
             }
@@ -40,7 +45,7 @@ struct MainScreen: View {
         } else if model.loading {
             EmptyView()
         } else if let adding = model.adding {
-            Busy(adding: adding, cancel: model.stopAdding)
+            Busy(adding: adding, parcel: model.unpacking, cancel: model.stopAdding)
         } else if model.screen == .add {
             AddScreen(model: model)
         } else if model.screen == .shop {
@@ -107,7 +112,14 @@ private struct TopBar: View {
             Spacer(minLength: 8)
             if let coming = model.downloads.coming, model.screen != .shop {
                 Button { model.screen = .shop } label: {
-                    Label(coming.percent.map { "\($0) %" } ?? "…", systemImage: "arrow.down").font(.strong).frame(minHeight: 44).contentShape(Rectangle())
+                    Label(coming.percent.map { "\($0) %" } ?? "…", systemImage: "arrow.down").font(.strong).monospacedDigit()
+                        .padding(.horizontal, 14).frame(height: 34)
+                        .background(alignment: .leading) {
+                            GeometryReader { place in Color.brand.opacity(dark ? 0.45 : 0.8).frame(width: place.size.width * (coming.share ?? 0)) }
+                        }
+                        .background((dark ? Color.white : Color.ink).opacity(0.14)).clipShape(Capsule.round)
+                        .animation(.easeOut(duration: 1), value: coming.share)
+                        .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).padding(.trailing, 14)
             }

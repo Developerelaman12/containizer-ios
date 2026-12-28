@@ -8,6 +8,12 @@ struct ShopSite: View {
     @Environment(\.dismiss) private var dismiss
     @State private var browser = Browser()
 
+    /// The player may have gone to another game from here, and then only its file says what it is.
+    private func parcel(_ name: String) -> Parcel {
+        guard let game = model.shop.chosen, let now = browser.view.url, now.host() == game.page.host(), now.path().hasPrefix(game.page.path()) else { return Parcel(name: name) }
+        return Parcel(name: name, title: game.title, picture: game.picture, page: game.page)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
@@ -25,7 +31,8 @@ struct ShopSite: View {
         .foregroundStyle(.white).background(Color.ink.ignoresSafeArea())
         .task {
             browser.take = { request, name, size in
-                if let trouble = model.download(request, name: name, size: size) { return trouble }
+                if let trouble = model.download(request, parcel(name), size: size) { return trouble }
+                model.message = tr("Скачивание началось. Игра сама встанет на полку", "The download has started. The game goes to the shelf by itself")
                 dismiss()
                 return nil
             }

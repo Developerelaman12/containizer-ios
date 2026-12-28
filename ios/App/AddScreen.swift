@@ -50,10 +50,23 @@ struct AddScreen: View {
 /// A game is on its way to the shelf.
 struct Busy: View {
     let adding: AppModel.Adding
+    /// Known if it comes from the library.
+    let parcel: Parcel?
     let cancel: () -> Void
     @Environment(\.night) private var night
 
     var body: some View {
+        HStack(spacing: 40) {
+            texts
+            if let parcel, parcel.title != nil, case .archive(let percent) = adding {
+                ParcelCover(parcel: parcel).overlay(Ring(share: Double(percent) / 100)).frame(width: 230).frame(maxWidth: .infinity)
+            }
+        }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    private var texts: some View {
         VStack(alignment: .leading, spacing: 14) {
             switch adding {
             case .folder:
@@ -69,8 +82,6 @@ struct Busy: View {
         }
         .frame(width: 420, alignment: .leading)
         .tint(night ? Color.white : .ink).foregroundStyle(.line)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
     private var note: some View { Text(tr("С большой игрой это несколько минут. Не закрывайте приложение.", "A large game takes a few minutes. Do not close the app.")).font(.text) }

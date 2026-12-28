@@ -33,6 +33,7 @@ func put(_ data: Data = Data(), _ path: String, in folder: URL) -> URL {
 
 careTests()
 catalogueTests()
+shopPageTests()
 controlsTests()
 gamesTests()
 messagesTests()

@@ -23,6 +23,12 @@ final class AppModel {
     private(set) var loading = true
     /// A game is being copied or unpacked.
     private(set) var adding: Adding?
+    /// The site is being asked for this one.
+    private(set) var asking: Parcel?
+    /// This one has come from the library and is being unpacked.
+    private(set) var unpacking: Parcel?
+    /// It is on the shelf, and its page may say goodbye.
+    private(set) var landed = false
     /// Grows when a preview is replaced, so that screens read it again.
     private(set) var previews = 0
     private(set) var phone: Phone?
@@ -60,6 +66,7 @@ final class AppModel {
         phone = Phone.read()
         downloads.arrived = { self.takeDownloaded() }
         downloads.refused = { self.message = $0 }
+        downloads.expired = { self.bring($0) }
         engine.prepare()
         await refresh()
         loading = false
@@ -102,17 +109,51 @@ final class AppModel {
     }
 
     /// Starts to bring an archive from a site. Says why it cannot.
-    func download(_ request: URLRequest, name: String, size: Int64) -> String? {
-        guard downloads.coming == nil else { return tr("Одна игра уже скачивается. Подождите её или отмените", "One game is being downloaded already. Wait for it or cancel it") }
+    func download(_ request: URLRequest, _ parcel: Parcel, size: Int64) -> String? {
+        guard downloads.coming == nil else { return Self.busy }
         // The archive and the game that is unpacked from it lie side by side for a while.
         if let free = Phone.free(places), size > 0, Int(size) * 2 > free {
             let need = (Int(size) * 2 - free) / 1_000_000_000 + 1
             return tr("Не хватает места: освободите ещё \(need) ГБ", "Not enough space: free \(need) GB more")
         }
-        downloads.start(request, name: name)
-        message = tr("Скачивание началось. Игра сама встанет на полку", "The download has started. The game goes to the shelf by itself")
+        downloads.start(request, parcel, size: size)
         return nil
     }
+
+    private static var busy: String { tr("Одна игра уже скачивается. Подождите её или отмените", "One game is being downloaded already. Wait for it or cancel it") }
+
+    /// Brings a game of the library. Its site is asked for the file first.
+    func bring(_ parcel: Parcel, _ visit: ShopVisit? = nil) {
+        guard asking == nil, let page = parcel.page, let file = parcel.file else { return }
+        guard downloads.coming == nil else {
+            message = Self.busy
+            return
+        }
+        asking = parcel
+        Task {
+            do {
+                let found = try await (visit ?? ShopVisit(page)).find(file)
+                message = found.offer.trouble ?? download(found.request, parcel, size: found.size)
+            } catch is URLError {
+                message = tr("Нет связи с сайтом игры. Проверьте интернет и попробуйте ещё раз", "The site of the game does not answer. Check the internet and try again")
+            } catch {
+                message = tr("Сайт не отдал файл. Попробуйте ещё раз или скачайте со страницы автора, ссылка внизу", "The site did not give the file. Try again or get it from the author's page, the link is below")
+            }
+            asking = nil
+        }
+    }
+
+    /// Goes on with what broke off.
+    func goOn() { downloads.goOn() }
+
+    /// The page of the game has said goodbye.
+    func settle() {
+        landed = false
+        shop.chosen = nil
+        message = Self.done
+    }
+
+    private static var done: String { tr("Готово, игра на полке", "Done, the game is on the shelf") }
 
     /// Puts what has been downloaded on the shelf, as soon as nothing else is going on.
     private func takeDownloaded() {
@@ -127,7 +168,9 @@ final class AppModel {
         }
         let isFolder = source.hasDirectoryPath, places = places
         // One that came through the app itself is of no use to anybody else.
-        func finish() { if isDownloaded { try? FileManager.default.removeItem(at: source) } }
+        func finish() { if isDownloaded { downloads.clear(source) } }
+        let parcel = isDownloaded ? downloads.parcel(of: source) : nil
+        unpacking = parcel
         adding = isFolder ? .folder : .archive(0)
         let work = Task.detached {
             try Self.bring(source, places) { percent in
@@ -138,14 +181,23 @@ final class AppModel {
         Task {
             var isDone = false
             do {
-                let game = try await work.value
+                var new = try await work.value
+                // The library knows its name better than its files do.
+                if let title = parcel?.title { new.title = title }
+                let game = new
                 isDone = true
                 await change { [game] + $0.filter { $0.id != game.id } }
                 select(game)
-                screen = .details
                 finish()
-                if isDownloaded { message = tr("Готово, игра на полке", "Done, the game is on the shelf") }
-                else if !isFolder { message = tr("Готово. Сам архив больше не нужен, его можно удалить", "Done. The archive is not needed any more, you can delete it") }
+                if isDownloaded {
+                    // The page of this game says goodbye itself, and that of another one stays.
+                    if let page = parcel?.page, shop.chosen?.page == page { landed = true } else { message = Self.done }
+                    if landed || shop.chosen == nil { screen = .games }
+                } else {
+                    shop.chosen = nil
+                    screen = .details
+                }
+                if !isDownloaded, !isFolder { message = tr("Готово. Сам архив больше не нужен, его можно удалить", "Done. The archive is not needed any more, you can delete it") }
             } catch is CancellationError {
                 finish()
             } catch Library.AddError.noGame {
@@ -166,7 +218,7 @@ final class AppModel {
                 finish()
                 message = tr("Не удалось добавить игру: \(error.localizedDescription)", "Could not add the game: \(error.localizedDescription)")
             }
-            adding = nil
+            (adding, unpacking) = (nil, nil)
             // One more may have come meanwhile. One that did not fit would only fail again.
             if isDone { takeDownloaded() }
         }

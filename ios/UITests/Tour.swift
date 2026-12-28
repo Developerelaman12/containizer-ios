@@ -196,13 +196,42 @@ final class Tour: XCTestCase {
         try tap("Все")
         app.swipeUp()
         try see("Полярная ночь", "shelves")
-        try tap("Полярная ночь")
-        let links = app.webViews.links
-        try wait(for: links["Download for Mac"].firstMatch)
-        try picture("page of a game")
-        links["Download for Mac"].firstMatch.tap()
+
+        // The page of this one is unlike the others, so the player gets the site itself.
+        try tap("Бумажная комета")
+        try see("Откроется страница автора", "a game that only the site gives")
+        try tap("Скачать у автора")
+        let link = app.webViews.links["Download for Mac"].firstMatch
+        try wait(for: link)
+        link.tap()
         try see("не для Windows", "wrong file")
-        links["Download for Windows"].firstMatch.tap()
+        try tap("Закрыть")
+        try tap("Назад в библиотеку")
+
+        try tap("Полярная ночь")
+        let start = app.buttons["Скачать"].firstMatch
+        try wait(for: start)
+        // Its pictures are on their way.
+        sleep(3)
+        try picture("page of a game")
+        app.swipeUp()
+        try picture("page of a game, below")
+        app.swipeDown()
+        start.tap()
+        try wait(for: app.buttons["Отменить"].firstMatch)
+        sleep(4)
+        try picture("downloading")
+        try tap("Назад в библиотеку")
+        try picture("library while a game is coming")
+        try tap("Игры")
+        try picture("games while a game is coming")
+        try tap("Библиотека")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Скачивается'")).firstMatch.tap()
+        for number in 1...24 {
+            // The end is short: whatever it shows is taken.
+            if app.staticTexts["Готово, игра на полке"].exists { break }
+            try picture("the end \(number)")
+        }
         try see("Готово, игра на полке", "downloaded")
     }
 

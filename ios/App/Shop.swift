@@ -12,6 +12,8 @@ final class Shop {
     var adults = UserDefaults.standard.bool(forKey: "adults") { didSet { UserDefaults.standard.set(adults, forKey: "adults") } }
     var section = Catalogue.Section.all
     var words = ""
+    /// The game whose page is open.
+    var chosen: ShopGame?
     @ObservationIgnored private var asked = Date.distantPast
 
     private static let address: URL = {
@@ -66,19 +68,21 @@ enum ShopPictures {
         return URLSession(configuration: setting)
     }()
 
-    static func at(_ address: URL) async -> UIImage? {
-        if let picture = known.object(forKey: address as NSURL) { return picture }
+    /// `side` is the longer one, in points of the picture.
+    static func at(_ address: URL, side: Int = 480) async -> UIImage? {
+        let name = address.appending(queryItems: [URLQueryItem(name: "side", value: "\(side)")]) as NSURL
+        if let picture = known.object(forKey: name) { return picture }
         var request = URLRequest(url: address)
         // Some covers are films of several megabytes. Their beginning is enough for the first picture.
         if address.pathExtension.lowercased() == "gif" { request.setValue("bytes=0-399999", forHTTPHeaderField: "Range") }
         guard let (data, _) = try? await session.data(for: request) else { return nil }
         let picture = await Task.detached { () -> UIImage? in
-            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 480]
+            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side]
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
             return UIImage(cgImage: image)
         }.value
-        if let picture { known.setObject(picture, forKey: address as NSURL) }
+        if let picture { known.setObject(picture, forKey: name) }
         return picture
     }
 
