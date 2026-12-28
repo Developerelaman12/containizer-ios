@@ -12,8 +12,8 @@ enum PairingKey {
 
     static func advice(phoneMakesIt: Bool) -> String {
         phoneMakesIt
-            ? "iPhone сделает его сам, это нужно один раз. Компьютер не понадобится."
-            : "Его один раз делает компьютер, к которому подключён iPhone. С iOS 27 компьютер не нужен: iPhone сделает ключ сам."
+            ? tr("iPhone сделает его сам, это нужно один раз. Компьютер не понадобится.", "The iPhone makes it by itself, only once. No computer needed.")
+            : tr("Его один раз делает компьютер, к которому подключён iPhone. С iOS 27 компьютер не нужен: iPhone сделает ключ сам.", "A computer that the iPhone is connected to makes it once. From iOS 27 on no computer is needed: the iPhone makes the key by itself.")
     }
 
     /// Where programs on a computer leave the key for an app.

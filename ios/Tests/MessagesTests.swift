@@ -81,6 +81,25 @@ func messagesTests() {
         says("an address that was hidden", "ещё раз")
     }
 
+    test("the app speaks the language of the phone") {
+        equal(Language.of(["ru-KG", "en-US"]), .russian)
+        equal(Language.of(["ky"]), .russian)
+        equal(Language.of(["en-GB"]), .english)
+        equal(Language.of(["de_DE", "ru"]), .english)
+        equal(Language.of([]), .english)
+    }
+    test("no Russian is left in English") {
+        Language.now = .english
+        defer { Language.now = .russian }
+        let failures: [Failure] = [.filesGone, .missingFile("a.dll"), .noSpace, .memory, .graphics, .noPicture, .notStarted, .crashed, .closedBySystem]
+        let troubles: [AppleTrouble] = [.other, .stopped, .noAnswer, .refused(1), .refused(-20101), .refused(-20209), .otherAppleId, .signInAgain, .installAgain, .badKey]
+        let starts = ["pair verify", "cryptex", "helper is missing", "timed out", ""]
+        var texts = Issue.allCases.map(\.text) + failures.flatMap { [$0.title, $0.advice] } + [Failure.cured] + troubles.map(\.advice)
+        texts += starts.map(StartTrouble.advice) + [true, false].map(PairingKey.advice) + [verdict([]), verdict([.starter]), verdict([.antiCheat])]
+        for section in Keys.sections { texts += [section.title] + section.codes.map(Keys.name) }
+        for text in texts { check(!text.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) }, "\(text) is Russian") }
+    }
+
     let phone = Phone(chip: "A15", system: "26.7", version: 26, ramGb: 6, addressesGb: 63, strongGraphics: true)
     let game = GameReport(architecture: .x64, engine: nil, graphicsApi: .d3d11, findings: [])
     test("a suitable game and phone have no issues") {

@@ -108,7 +108,8 @@ final class Session {
         note.clear()
         let end = engine.end
         let log = engine.log()
-        details = "Код \(end?.code.map { String($0, radix: 16) } ?? "неизвестен"), кадров: \(engine.frames)\n" + Self.end(of: log)
+        let code = end?.code.map { String($0, radix: 16) } ?? tr("неизвестен", "unknown")
+        details = tr("Код \(code), кадров: \(engine.frames)", "Code \(code), frames: \(engine.frames)") + "\n" + Self.end(of: log)
         let failure = Failure.of(code: end?.code, log: log, shown: engine.shown)
         let run = Run(end: failure == nil ? .left : .failed, seconds: Date().timeIntervalSince(began), shown: engine.shown)
         // No setting makes room on the iPhone.
@@ -138,7 +139,7 @@ final class Session {
             // The time of a pause must not count.
             if let counted, choice.numbers, !frozen {
                 let rate = Double(frames &- counted.frames) / now.timeIntervalSince(counted.at)
-                numbers = "\(Int(rate.rounded())) кадр/с · \(Self.heat) · свободно \(Self.memory) ГБ"
+                numbers = tr("\(Int(rate.rounded())) кадр/с · \(Self.heat) · свободно \(Self.memory) ГБ", "\(Int(rate.rounded())) fps · \(Self.heat) · \(Self.memory) GB free")
             }
             counted = frozen ? nil : (frames, now)
         }
@@ -196,7 +197,7 @@ final class Session {
         self.choice = choice
         if !choice.numbers { numbers = "" }
         if case .game(let engine) = place { engine.setLimit(choice.limit) }
-        do { try settings.write(choice, game) } catch { message = "Не удалось сохранить настройки игры" }
+        do { try settings.write(choice, game) } catch { message = tr("Не удалось сохранить настройки игры", "Could not save the settings of the game") }
     }
 
     func edit() {
@@ -214,7 +215,7 @@ final class Session {
     func resetPads() { editor?.reset(pads.base(game)) }
 
     private func savePads() {
-        do { try pads.save(controls.pads, game) } catch { message = "Не удалось сохранить кнопки" }
+        do { try pads.save(controls.pads, game) } catch { message = tr("Не удалось сохранить кнопки", "Could not save the buttons") }
     }
 
     // MARK: Pauses
@@ -241,10 +242,10 @@ final class Session {
     /// iOS does not tell the temperature, only how bad it is.
     private static var heat: String {
         switch ProcessInfo.processInfo.thermalState {
-        case .nominal: return "прохладно"
-        case .fair: return "тепло"
-        case .serious: return "горячо"
-        case .critical: return "перегрев"
+        case .nominal: return tr("прохладно", "cool")
+        case .fair: return tr("тепло", "warm")
+        case .serious: return tr("горячо", "hot")
+        case .critical: return tr("перегрев", "overheated")
         @unknown default: return "—"
         }
     }

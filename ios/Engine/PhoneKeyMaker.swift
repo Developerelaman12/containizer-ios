@@ -21,7 +21,7 @@ final class PhoneKeyMaker {
     init(_ tell: @escaping (KeyStep) -> Void) { self.tell = tell }
 
     func start() {
-        guard let key = phone_key_open("Containizer") else { return end(.failed("iPhone не дал начать. Попробуйте ещё раз")) }
+        guard let key = phone_key_open("Containizer") else { return end(.failed(tr("iPhone не дал начать. Попробуйте ещё раз", "The iPhone did not let it begin. Try again"))) }
         self.key = key
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         breath.start()
@@ -49,7 +49,7 @@ final class PhoneKeyMaker {
         announce(key)
         Task {
             try? await Task.sleep(for: Self.patience)
-            end(.failed("Время вышло. Попробуйте ещё раз"))
+            end(.failed(tr("Время вышло. Попробуйте ещё раз", "Time is up. Try again")))
         }
     }
 
@@ -71,19 +71,19 @@ final class PhoneKeyMaker {
     private func show(_ code: String) {
         guard !over else { return }
         tell(.code(code))
-        notify("Код для Containizer: \(code)", "Введите его в настройках")
+        notify(tr("Код для Containizer: \(code)", "Code for Containizer: \(code)"), tr("Введите его в настройках", "Enter it in Settings"))
     }
 
     private func keep(_ data: Data) {
         guard !over else { return }
-        guard PairingStore.keep(data) else { return end(.failed("iPhone не дал сохранить ключ. Попробуйте ещё раз")) }
-        notify("Ключ готов", "Вернитесь в Containizer")
+        guard PairingStore.keep(data) else { return end(.failed(tr("iPhone не дал сохранить ключ. Попробуйте ещё раз", "The iPhone did not let the key be saved. Try again"))) }
+        notify(tr("Ключ готов", "The key is ready"), tr("Вернитесь в Containizer", "Go back to Containizer"))
         end(.made)
     }
 
     private func refuse(_ why: String) {
         LogStore.shared.log("no pair with the iPhone: \(why)", level: .error)
-        end(.failed("Не получилось. Проверьте код и попробуйте ещё раз"))
+        end(.failed(tr("Не получилось. Проверьте код и попробуйте ещё раз", "That did not work. Check the code and try again")))
     }
 
     private func end(_ step: KeyStep) {
@@ -132,7 +132,7 @@ final class PhoneKeyMaker {
         LogStore.shared.log("the iPhone cannot see the app: \(error)", level: .error)
         end(.failed(
             error == DNSServiceErrorType(kDNSServiceErr_PolicyDenied)
-                ? "Разрешите доступ к локальной сети: «Настройки» → «Приложения» → Containizer" : "Проверьте, включён ли Wi-Fi, и попробуйте ещё раз"))
+                ? tr("Разрешите доступ к локальной сети: «Настройки» → «Приложения» → Containizer", "Allow access to the local network: Settings → Apps → Containizer") : tr("Проверьте, включён ли Wi-Fi, и попробуйте ещё раз", "Check that Wi-Fi is on and try again")))
     }
 }
 

@@ -3,6 +3,11 @@
 # Folders and archives of real games may be given to see what the app thinks of them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Every Russian text has its English one beside it (Core/Language.swift). Zip.swift holds an alphabet, not a text.
+if perl -Mutf8 -CSD -ne 'print "$ARGV: $_" if /"[^"]*[А-Яа-яЁё]/ && !/tr\(|^\s*\/\// && $ARGV !~ /(Zip|Language)\.swift$/' \
+    App/*.swift Core/*.swift Engine/*.swift | grep .; then
+    echo "These texts have no English" >&2; exit 1
+fi
 out=$(mktemp -d)
 trap 'rm -rf "${out:?}"' EXIT
 [ "$(uname)" = Darwin ] || zlib="-I Tests/linux"

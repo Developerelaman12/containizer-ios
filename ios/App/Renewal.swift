@@ -137,7 +137,8 @@ final class Renewal {
     /// Said once when the app opens, if it is about to run out.
     var warning: String? {
         guard let days = note?.days(Date()), days < 2 else { return nil }
-        return "Containizer перестанет открываться \(days == 0 ? "меньше чем через сутки" : "завтра"). Продлите его: «Телефон»"
+        let when = days == 0 ? tr("меньше чем через сутки", "in less than a day") : tr("завтра", "tomorrow")
+        return tr("Containizer перестанет открываться \(when). Продлите его: «Телефон»", "Containizer stops opening \(when). Renew it under “Phone”")
     }
 
     private func keep(_ new: RenewalNote) {
@@ -149,8 +150,8 @@ final class Renewal {
         let center = UNUserNotificationCenter.current()
         guard let day = note?.reminder(Date()) else { return center.removePendingNotificationRequests(withIdentifiers: ["renewal"]) }
         let content = UNMutableNotificationContent()
-        content.title = "Containizer пора продлить"
-        content.body = "Откройте его с включённым VPN. Иначе завтра он перестанет открываться."
+        content.title = tr("Containizer пора продлить", "Time to renew Containizer")
+        content.body = tr("Откройте его с включённым VPN. Иначе завтра он перестанет открываться.", "Open it with the VPN on. Otherwise it stops opening tomorrow.")
         content.sound = .default
         // The next one takes its place.
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: day.timeIntervalSinceNow, repeats: false)

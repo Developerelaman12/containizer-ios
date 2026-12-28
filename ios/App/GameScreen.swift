@@ -52,9 +52,9 @@ struct GameScreen: View {
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
                     ProgressView().tint(.white)
-                    Text(slow ? "Всё ещё запускаю… Первый раз бывает долгим." : "Запускаю…").font(.strong)
+                    Text(slow ? tr("Всё ещё запускаю… Первый раз бывает долгим.", "Still starting… The first time can take long.") : tr("Запускаю…", "Starting…")).font(.strong)
                 }
-                if slow { Button("Закрыть приложение") { session.quit() }.buttonStyle(Pill(filled: false, tint: .white)) }
+                if slow { Button(tr("Закрыть приложение", "Close the app")) { session.quit() }.buttonStyle(Pill(filled: false, tint: .white)) }
             }
             .foregroundStyle(.white)
             .padding(.bottom, 40).frame(maxHeight: .infinity, alignment: .bottom)
@@ -114,13 +114,13 @@ private struct StartSteps: View {
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Осталось включить").font(.title).foregroundStyle(Color.brand)
-            step(1, "Ключ для запуска", done: state != .noKey, badKey ? "Это не ключ для iPhone." : PairingKey.advice(phoneMakesIt: engine.makesKeys)) {
+            Text(tr("Осталось включить", "Almost there")).font(.title).foregroundStyle(Color.brand)
+            step(1, tr("Ключ для запуска", "Key for starting games"), done: state != .noKey, badKey ? tr("Это не ключ для iPhone.", "This is not a key for an iPhone.") : PairingKey.advice(phoneMakesIt: engine.makesKeys)) {
                 KeyButtons(makes: engine.makesKeys, make: { making = true }, choose: { choosing = true })
             }
             step(2, "VPN", done: state == .noAnswer) { VpnStep() }
-            step(3, "Мобильный интернет", done: false, "Выключите его на минуту. Игра запустится сама, и его можно будет включить обратно. С Wi-Fi выключать не нужно, только вверху экрана должен быть его значок. Если вместо него там LTE или 5G, выключите в настройках сотовой связи «Помощь Wi-Fi».") { EmptyView() }
-            Button("Назад", action: close).buttonStyle(Pill(filled: false, tint: .white)).padding(.top, 4)
+            step(3, tr("Мобильный интернет", "Mobile data"), done: false, tr("Выключите его на минуту. Игра запустится сама, и его можно будет включить обратно. С Wi-Fi выключать не нужно, только вверху экрана должен быть его значок. Если вместо него там LTE или 5G, выключите в настройках сотовой связи «Помощь Wi-Fi».", "Turn it off for a minute. The game starts by itself, and then you can turn it back on. With Wi-Fi you can leave it on, as long as the Wi-Fi icon is at the top of the screen. If it says LTE or 5G instead, turn off “Wi-Fi Assist” in the cellular settings.")) { EmptyView() }
+            Button(tr("Назад", "Back"), action: close).buttonStyle(Pill(filled: false, tint: .white)).padding(.top, 4)
         }
         .frame(width: 560, alignment: .leading)
     }
@@ -146,14 +146,16 @@ private struct StartSteps: View {
 private struct Reopen: View {
     let session: Session
     let close: () -> Void
+    private var title: String { session.game?.title ?? "" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Откройте приложение ещё раз").font(.title).foregroundStyle(Color.brand)
-            Text("iOS разрешает приложению запустить только одну игру. Закройте Containizer и откройте снова: «\(session.game?.title ?? "")» запустится сама.").font(.text)
+            Text(tr("Откройте приложение ещё раз", "Open the app once more")).font(.title).foregroundStyle(Color.brand)
+            Text(tr("iOS разрешает приложению запустить только одну игру. Закройте Containizer и откройте снова: «\(title)» запустится сама.",
+                    "iOS lets an app start only one game. Close Containizer and open it again: “\(title)” starts by itself.")).font(.text)
             HStack(spacing: 12) {
-                Button("Закрыть приложение") { session.planReopening(); session.quit() }.buttonStyle(Pill(filled: false, tint: .brand))
-                Button("Назад", action: close).buttonStyle(Pill(filled: false, tint: .white))
+                Button(tr("Закрыть приложение", "Close the app")) { session.planReopening(); session.quit() }.buttonStyle(Pill(filled: false, tint: .brand))
+                Button(tr("Назад", "Back"), action: close).buttonStyle(Pill(filled: false, tint: .white))
             }
         }
         .frame(width: 560, alignment: .leading).foregroundStyle(.white)
@@ -176,9 +178,9 @@ struct FailureView: View {
                 Text(failure.title).font(.title)
                 Text(isCured ? Failure.cured : failure.advice).font(.text)
                 HStack(spacing: 8) {
-                    Button("Попробовать снова", action: retry).buttonStyle(Key(chosen: true))
-                    Button("Закрыть", action: close).buttonStyle(Key())
-                    if !details.isEmpty { Button("Подробности") { open.toggle() }.buttonStyle(Key()) }
+                    Button(tr("Попробовать снова", "Try again"), action: retry).buttonStyle(Key(chosen: true))
+                    Button(tr("Закрыть", "Close"), action: close).buttonStyle(Key())
+                    if !details.isEmpty { Button(tr("Подробности", "Details")) { open.toggle() }.buttonStyle(Key()) }
                 }
                 .padding(.top, 8)
                 if open { Text(details).font(.system(size: 11, design: .monospaced)).opacity(0.7).textSelection(.enabled) }
@@ -216,26 +218,26 @@ private struct GameMenu: View {
         let choice = session.choice
         return Centered {
             VStack(spacing: 6) {
-                Button("Продолжить", action: session.closeMenu).buttonStyle(Key(chosen: true))
+                Button(tr("Продолжить", "Continue"), action: session.closeMenu).buttonStyle(Key(chosen: true))
                 HStack(spacing: 6) {
-                    Button("Настроить кнопки", action: session.edit).buttonStyle(Key())
-                    if !session.isYard { Button("Ввести текст") { writing = true }.buttonStyle(Key()) }
+                    Button(tr("Настроить кнопки", "Edit buttons"), action: session.edit).buttonStyle(Key())
+                    if !session.isYard { Button(tr("Ввести текст", "Enter text")) { writing = true }.buttonStyle(Key()) }
                 }
                 if !session.isYard {
-                    note("Кадров в секунду: меньше – холоднее")
+                    note(tr("Кадров в секунду: меньше – холоднее", "Frames per second: fewer keep the phone cooler"))
                     HStack(spacing: 6) {
                         ForEach([0, 30, 40, 60], id: \.self) { limit in
-                            Button(limit == 0 ? "Без предела" : "\(limit)") { session.change(GameSettings(limit: limit, numbers: choice.numbers)) }
+                            Button(limit == 0 ? tr("Без предела", "No limit") : "\(limit)") { session.change(GameSettings(limit: limit, numbers: choice.numbers)) }
                                 .buttonStyle(Key(chosen: limit == choice.limit))
                         }
                     }
-                    Button(choice.numbers ? "Не показывать кадры и нагрев" : "Показывать кадры и нагрев") {
+                    Button(choice.numbers ? tr("Не показывать кадры и нагрев", "Hide frames and heat") : tr("Показывать кадры и нагрев", "Show frames and heat")) {
                         session.change(GameSettings(limit: choice.limit, numbers: !choice.numbers))
                     }
                     .buttonStyle(Key())
                 }
-                Button("Выйти", action: exit).buttonStyle(Key())
-                if !session.isYard { note("Приложение закроется вместе с игрой. Всё, что не сохранено в игре, пропадёт.") }
+                Button(tr("Выйти", "Exit"), action: exit).buttonStyle(Key())
+                if !session.isYard { note(tr("Приложение закроется вместе с игрой. Всё, что не сохранено в игре, пропадёт.", "The app closes together with the game. Everything that is not saved in the game is lost.")) }
             }
             .frame(width: 360)
         }
@@ -257,16 +259,16 @@ private struct Writer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Текст попадёт туда, где в игре стоит курсор").font(.strong)
+            Text(tr("Текст попадёт туда, где в игре стоит курсор", "The text goes where the cursor is in the game")).font(.strong)
             HStack(spacing: 6) {
-                TextField("Текст для игры", text: $text, prompt: Text("Например, имя").foregroundStyle(Color.white.opacity(0.5)))
+                TextField(tr("Текст для игры", "Text for the game"), text: $text, prompt: Text(tr("Например, имя", "A name, for example")).foregroundStyle(Color.white.opacity(0.5)))
                     .font(.strong).tint(.brand).autocorrectionDisabled().submitLabel(.done).focused($focused)
                     .onSubmit { session.write(text) }
                     .padding(.horizontal, 14).frame(minHeight: 48)
                     .background(Color.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
-                Button("Ввести") { session.write(text) }.buttonStyle(Key(chosen: true)).frame(width: 90)
-                Button("Ввести и Enter") { session.write(text + "\n") }.buttonStyle(Key()).frame(width: 140)
-                Button("Назад", action: close).buttonStyle(Key()).frame(width: 90)
+                Button(tr("Ввести", "Enter")) { session.write(text) }.buttonStyle(Key(chosen: true)).frame(width: 90)
+                Button(tr("Ввести и Enter", "Enter + ⏎")) { session.write(text + "\n") }.buttonStyle(Key()).frame(width: 140)
+                Button(tr("Назад", "Back"), action: close).buttonStyle(Key()).frame(width: 90)
             }
         }
         .foregroundStyle(.white).padding(.horizontal, 60).padding(.top, 14)

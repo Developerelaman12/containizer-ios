@@ -47,9 +47,9 @@ struct MainScreen: View {
             if model.screen == .details { Details(model: model, game: game).id(game.id) } else { Shelf(model: model, game: game) }
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Игр пока нет").font(.title)
-                Text("Выберите архив или папку с Windows-игрой. Приложение само найдёт нужный файл и проверит, что может помешать запуску.").font(.text)
-                Button("Добавить игру") { model.screen = .add }.buttonStyle(Pill())
+                Text(tr("Игр пока нет", "No games yet")).font(.title)
+                Text(tr("Выберите архив или папку с Windows-игрой. Приложение само найдёт нужный файл и проверит, что может помешать запуску.", "Choose an archive or a folder with a Windows game. The app finds the right file by itself and checks what may keep the game from starting.")).font(.text)
+                Button(tr("Добавить игру", "Add a game")) { model.screen = .add }.buttonStyle(Pill())
             }
             .foregroundStyle(.line).containerRelativeFrame(.horizontal) { width, _ in width * 0.5 }
         }
@@ -94,9 +94,9 @@ private struct TopBar: View {
     var body: some View {
         HStack(spacing: 0) {
             Mark(color: dark ? .brand : .ink).frame(width: 44, height: 34).padding(.trailing, 12)
-            tab("Игры", selected: !phone && model.screen != .add) { model.screen = .games }
-            tab("Добавить", selected: model.screen == .add) { model.screen = .add }.disabled(model.loading)
-            tab("Телефон", selected: phone) { model.screen = .phone }
+            tab(tr("Игры", "Games"), selected: !phone && model.screen != .add) { model.screen = .games }
+            tab(tr("Добавить", "Add"), selected: model.screen == .add) { model.screen = .add }.disabled(model.loading)
+            tab(tr("Телефон", "Phone"), selected: phone) { model.screen = .phone }
             Spacer()
             Clock()
         }
@@ -196,8 +196,8 @@ private struct Shelf: View {
                 Text(game.title).font(.title).lineLimit(2).minimumScaleFactor(0.6)
                 if let phone = model.phone { Text(verdict(forecast(game.report, on: phone))).font(.strong) }
                 HStack(spacing: 12) {
-                    Button("Играть") { model.play(game) }.buttonStyle(Pill())
-                    Button("Об игре") { model.screen = .details }.buttonStyle(Pill(filled: false))
+                    Button(tr("Играть", "Play")) { model.play(game) }.buttonStyle(Pill())
+                    Button(tr("Об игре", "About")) { model.screen = .details }.buttonStyle(Pill(filled: false))
                 }
                 .padding(.top, 8)
             }

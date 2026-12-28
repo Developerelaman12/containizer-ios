@@ -164,7 +164,7 @@ final class WineEngine: Engine {
         if let need = StikJITHelper.fixedBaseWindowMB(in: folder) { StikJITHelper.exeWindowAutoMB = need.mb }
         guard let pool = StikJITHelper.allocatePool(poolSize: plan.codeMemory << 20) else {
             LogStore.shared.log("no memory for code: \(StikJITHelper.poolFailure ?? "no reason")", level: .error)
-            throw Trouble("iOS не дала память для запуска. Закройте Containizer, откройте снова и попробуйте ещё раз.")
+            throw Trouble(tr("iOS не дала память для запуска. Закройте Containizer, откройте снова и попробуйте ещё раз.", "iOS did not give the memory for the start. Close Containizer, open it again and try once more."))
         }
         func hex(_ numbers: Int...) -> String { numbers.map { String($0, radix: 16) }.joined(separator: ":") }
         func export(_ name: String, _ value: String?) {
@@ -182,7 +182,7 @@ final class WineEngine: Engine {
     }
 
     nonisolated private static func startWindows(_ places: Places) throws {
-        let failed = Trouble("Не запустилась Windows-часть. Закройте Containizer, откройте снова и попробуйте ещё раз.")
+        let failed = Trouble(tr("Не запустилась Windows-часть. Закройте Containizer, откройте снова и попробуйте ещё раз.", "The Windows part did not start. Close Containizer, open it again and try once more."))
         let folder = places.windows.path
         // The engine takes its folder of Windows for a whole one as soon as the first files are there.
         // If the app was closed in the middle of that, everything is put there again.

@@ -118,15 +118,15 @@ enum AppleTrouble: Error, Equatable {
     var advice: String {
         switch self {
         case .stopped: return ""
-        case .noAnswer: return "Apple не отвечает. Проверьте интернет и попробуйте ещё раз."
-        case .refused(-20101), .refused(-20970), .refused(-22406): return "Неверный Apple ID или пароль."
-        case .refused(-20209): return "Apple заблокировала этот Apple ID. Разблокируйте его на сайте iforgot.apple.com."
-        case .refused(let code): return "Apple отказала, код \(code). Попробуйте позже."
-        case .otherAppleId: return "Программу ставили с другим Apple ID. Войдите в тот, с которым её устанавливали."
-        case .signInAgain: return "Apple просит войти ещё раз."
-        case .installAgain: return "Эту копию продлить нельзя. Установите Containizer ещё раз поверх неё, игры останутся."
-        case .badKey: return "iPhone больше не принимает ключ для запуска. Сделайте новый."
-        case .other: return "Не получилось. Попробуйте ещё раз."
+        case .noAnswer: return tr("Apple не отвечает. Проверьте интернет и попробуйте ещё раз.", "Apple does not answer. Check the internet and try again.")
+        case .refused(-20101), .refused(-20970), .refused(-22406): return tr("Неверный Apple ID или пароль.", "Wrong Apple ID or password.")
+        case .refused(-20209): return tr("Apple заблокировала этот Apple ID. Разблокируйте его на сайте iforgot.apple.com.", "Apple has locked this Apple ID. Unlock it at iforgot.apple.com.")
+        case .refused(let code): return tr("Apple отказала, код \(code). Попробуйте позже.", "Apple refused, code \(code). Try later.")
+        case .otherAppleId: return tr("Программу ставили с другим Apple ID. Войдите в тот, с которым её устанавливали.", "The app was installed with another Apple ID. Sign in with that one.")
+        case .signInAgain: return tr("Apple просит войти ещё раз.", "Apple asks you to sign in again.")
+        case .installAgain: return tr("Эту копию продлить нельзя. Установите Containizer ещё раз поверх неё, игры останутся.", "This copy cannot be renewed. Install Containizer again over it, your games stay.")
+        case .badKey: return tr("iPhone больше не принимает ключ для запуска. Сделайте новый.", "The iPhone no longer accepts the key for starting games. Make a new one.")
+        case .other: return tr("Не получилось. Попробуйте ещё раз.", "That did not work. Try again.")
         }
     }
 }

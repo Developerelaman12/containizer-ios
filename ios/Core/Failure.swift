@@ -10,27 +10,27 @@ enum Failure: Equatable {
 
     var title: String {
         switch self {
-        case .filesGone, .missingFile, .noSpace, .notStarted, .engine: return "Игра не запустилась"
-        case .memory, .graphics, .crashed: return "Игра вылетела"
-        case .noPicture: return "Игра закрылась, ничего не показав"
-        case .closedBySystem: return "В прошлый раз игра вылетела"
+        case .filesGone, .missingFile, .noSpace, .notStarted, .engine: return tr("Игра не запустилась", "The game did not start")
+        case .memory, .graphics, .crashed: return tr("Игра вылетела", "The game crashed")
+        case .noPicture: return tr("Игра закрылась, ничего не показав", "The game closed without showing anything")
+        case .closedBySystem: return tr("В прошлый раз игра вылетела", "The game crashed last time")
         }
     }
 
     /// Instead of the advice if `Care` has found something.
-    static let cured = "Containizer прочитал журнал игры и нашёл вероятную причину. В следующий раз игра запустится с другими настройками. Попробуйте снова."
+    static var cured: String { tr("Containizer прочитал журнал игры и нашёл вероятную причину. В следующий раз игра запустится с другими настройками. Попробуйте снова.", "Containizer read the log of the game and found a likely cause. Next time the game starts with other settings. Try again.") }
 
     var advice: String {
         switch self {
-        case .filesGone: return "Файл игры не открывается. Возможно, её папку удалили или переименовали. Верните её на место или добавьте игру заново."
-        case .missingFile(let file): return "Не хватает файла \(file). Возможно, игра скопирована не полностью или ей нужна дополнительная программа Windows. Скопируйте папку игры ещё раз целиком."
-        case .noSpace: return "На iPhone закончилось место. Освободите хотя бы 2 ГБ и попробуйте снова."
-        case .memory: return "Похоже, не хватило памяти. Закройте другие приложения, а в настройках игры уменьшите качество текстур."
-        case .graphics: return "Ошибка видеокарты. Попробуйте снова, а если повторится, уменьшите качество графики в игре."
-        case .noPicture: return "Возможно, вы добавили программу настроек или запуска вместо самой игры. Проверьте файл запуска в разделе «Об игре»."
-        case .notStarted: return "Точную причину определить не удалось. Попробуйте ещё раз. Если повторится, возможно, игра пока не поддерживается."
-        case .crashed: return "Точную причину определить не удалось. Попробуйте ещё раз и продолжите с последнего сохранения."
-        case .closedBySystem: return "Приложение закрылось вместе с игрой. Чаще всего так бывает, когда не хватает памяти: закройте другие приложения, а в игре уменьшите качество текстур."
+        case .filesGone: return tr("Файл игры не открывается. Возможно, её папку удалили или переименовали. Верните её на место или добавьте игру заново.", "The file of the game does not open. Its folder may have been deleted or renamed. Put it back or add the game again.")
+        case .missingFile(let file): return tr("Не хватает файла \(file). Возможно, игра скопирована не полностью или ей нужна дополнительная программа Windows. Скопируйте папку игры ещё раз целиком.", "The file \(file) is missing. The game may be copied only in part, or it needs another Windows program. Copy the whole folder of the game again.")
+        case .noSpace: return tr("На iPhone закончилось место. Освободите хотя бы 2 ГБ и попробуйте снова.", "The iPhone is out of space. Free at least 2 GB and try again.")
+        case .memory: return tr("Похоже, не хватило памяти. Закройте другие приложения, а в настройках игры уменьшите качество текстур.", "It looks like the memory ran out. Close other apps and lower the texture quality in the settings of the game.")
+        case .graphics: return tr("Ошибка видеокарты. Попробуйте снова, а если повторится, уменьшите качество графики в игре.", "A graphics error. Try again, and if it happens once more, lower the graphics quality in the game.")
+        case .noPicture: return tr("Возможно, вы добавили программу настроек или запуска вместо самой игры. Проверьте файл запуска в разделе «Об игре».", "You may have added a settings program or a launcher instead of the game itself. Check the program under “About”.")
+        case .notStarted: return tr("Точную причину определить не удалось. Попробуйте ещё раз. Если повторится, возможно, игра пока не поддерживается.", "The exact cause is unknown. Try again. If it happens once more, the game may not be supported yet.")
+        case .crashed: return tr("Точную причину определить не удалось. Попробуйте ещё раз и продолжите с последнего сохранения.", "The exact cause is unknown. Try again and go on from your last save.")
+        case .closedBySystem: return tr("Приложение закрылось вместе с игрой. Чаще всего так бывает, когда не хватает памяти: закройте другие приложения, а в игре уменьшите качество текстур.", "The app closed together with the game. Mostly this happens when the memory runs out: close other apps and lower the texture quality in the game.")
         case .engine(let text): return text
         }
     }

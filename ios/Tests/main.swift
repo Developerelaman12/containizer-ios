@@ -1,6 +1,8 @@
 import Foundation
 
 // A small set of checks that needs no Xcode: see run.sh.
+// They name Russian texts, whatever the computer speaks.
+Language.now = .russian
 var failures = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
     if !ok { failures += 1; print("FAILED line \(line): \(what())") }

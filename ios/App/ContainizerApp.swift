@@ -12,7 +12,8 @@ struct ContainizerApp: App {
         WindowGroup {
             ZStack {
                 // It is taller than what the keyboard leaves free, and it must not push the game over it out of the screen.
-                MainScreen(model: model).frame(minHeight: 0)
+                // In another language every text is a new one.
+                MainScreen(model: model).id(model.language).frame(minHeight: 0)
                 if let session = model.session {
                     GameScreen(session: session, art: model.art, cover: model.cover, close: model.endSession).id(ObjectIdentifier(session))
                         .transition(.asymmetric(insertion: .opacity, removal: .identity))

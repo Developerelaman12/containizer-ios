@@ -10,23 +10,23 @@ struct RenewalView: View {
         // An app from a paid account does not run out so soon.
         if let note = renewal.note {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Срок работы").font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
+                Text(tr("Срок работы", "Expiry")).font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
                 Text(state(note)).font(.text)
                 if let trouble = renewal.trouble, trouble != .stopped { Text(trouble.advice).font(.strong) }
                 if renewal.asking || renewal.handing {
                     HStack(spacing: 12) {
                         ProgressView().tint(.white)
-                        Text(renewal.asking ? "Прошу у Apple новый срок…" : "Передаю новый срок iPhone…").font(.strong)
+                        Text(renewal.asking ? tr("Прошу у Apple новый срок…", "Asking Apple for more time…") : tr("Передаю новый срок iPhone…", "Handing it to the iPhone…")).font(.strong)
                     }
                     .frame(minHeight: 50)
                 } else {
                     HStack(spacing: 12) {
                         if renewal.appleId == nil || renewal.trouble == .signInAgain {
-                            Button("Войти в Apple ID", action: signIn).buttonStyle(Pill(tint: .brand))
+                            Button(tr("Войти в Apple ID", "Sign in to Apple ID"), action: signIn).buttonStyle(Pill(tint: .brand))
                         } else {
-                            Button("Продлить сейчас", action: renewal.renewNow).buttonStyle(Pill(filled: false, tint: .white))
+                            Button(tr("Продлить сейчас", "Renew now"), action: renewal.renewNow).buttonStyle(Pill(filled: false, tint: .white))
                         }
-                        if renewal.appleId != nil { Button("Выйти", action: renewal.signOut).buttonStyle(Pill(filled: false, tint: .white)) }
+                        if renewal.appleId != nil { Button(tr("Выйти", "Sign out"), action: renewal.signOut).buttonStyle(Pill(filled: false, tint: .white)) }
                     }
                     .environment(\.night, true)
                 }
@@ -35,13 +35,13 @@ struct RenewalView: View {
     }
 
     private func state(_ note: RenewalNote) -> String {
-        let day = note.until.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "ru_RU")))
-        let until = note.until > Date() ? "Containizer откроется до \(day). " : ""
+        let day = note.until.formatted(.dateTime.day().month(.wide).locale(Language.now.locale))
+        let until = note.until > Date() ? tr("Containizer откроется до \(day). ", "Containizer opens until \(day). ") : ""
         guard let appleId = renewal.appleId else {
-            return until + "Потом iPhone его не пустит. Войдите один раз в Apple ID, с которым его устанавливали, и дальше он будет продлевать себя сам."
+            return until + tr("Потом iPhone его не пустит. Войдите один раз в Apple ID, с которым его устанавливали, и дальше он будет продлевать себя сам.", "After that the iPhone will not let it in. Sign in once with the Apple ID it was installed with, and from then on it renews itself.")
         }
-        if renewal.waits { return until + "Новый срок уже получен. Он начнёт действовать, когда вы включите VPN: здесь или перед следующей игрой." }
-        return until + "Дальше он продлевает себя сам, когда вы его открываете. Apple ID: \(Self.hidden(appleId))."
+        if renewal.waits { return until + tr("Новый срок уже получен. Он начнёт действовать, когда вы включите VPN: здесь или перед следующей игрой.", "The new time is already here. It takes effect when you turn the VPN on: now or before the next game.") }
+        return until + tr("Дальше он продлевает себя сам, когда вы его открываете. Apple ID: \(Self.hidden(appleId)).", "From now on it renews itself whenever you open it. Apple ID: \(Self.hidden(appleId)).")
     }
 
     /// Somebody may look over the shoulder.
@@ -72,16 +72,16 @@ struct SignInScreen: View {
                     case .code(let question): codeField(question)
                     case .waiting:
                         ProgressView().tint(.white)
-                        Text("Спрашиваю Apple…").font(.strong)
+                        Text(tr("Спрашиваю Apple…", "Asking Apple…")).font(.strong)
                     }
                     Spacer(minLength: 0)
-                    Button("Назад") { talk.stop(); close() }.buttonStyle(Pill(filled: false, tint: .white))
+                    Button(tr("Назад", "Back")) { talk.stop(); close() }.buttonStyle(Pill(filled: false, tint: .white))
                 }
                 .frame(minHeight: 50)
                 switch talk.step {
                 case .name:
                     if let trouble = talk.trouble, trouble != .stopped { Text(trouble.advice).font(.strong) }
-                    Text("Нужен тот Apple ID, с которым ставили Containizer. Пароль нужен только для входа в Apple: программа его не сохраняет и никому не передаёт.").font(.text)
+                    Text(tr("Нужен тот Apple ID, с которым ставили Containizer. Пароль нужен только для входа в Apple: программа его не сохраняет и никому не передаёт.", "Use the Apple ID that Containizer was installed with. The password is only for signing in to Apple: the app does not keep it or pass it on.")).font(.text)
                 case .code(let question): ways(question)
                 case .waiting: EmptyView()
                 }
@@ -96,20 +96,20 @@ struct SignInScreen: View {
     }
 
     @ViewBuilder private var names: some View {
-        TextField("Apple ID", text: $name, prompt: hint("Почта или номер"))
+        TextField("Apple ID", text: $name, prompt: hint(tr("Почта или номер", "Email or phone number")))
             .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
             .submitLabel(.next).focused($field, equals: .name).onSubmit { field = .password }.modifier(Entry())
-        SecureField("Пароль", text: $password, prompt: hint("Пароль"))
+        SecureField(tr("Пароль", "Password"), text: $password, prompt: hint(tr("Пароль", "Password")))
             .textContentType(.password).submitLabel(.go).focused($field, equals: .password).onSubmit(enter).modifier(Entry())
-        Button("Войти", action: enter).buttonStyle(Pill(tint: .brand)).disabled(name.isEmpty || password.isEmpty)
+        Button(tr("Войти", "Sign in"), action: enter).buttonStyle(Pill(tint: .brand)).disabled(name.isEmpty || password.isEmpty)
     }
 
     @ViewBuilder private func codeField(_ question: AppleQuestion) -> some View {
         if question.way != .choose {
-            TextField("Код", text: $code, prompt: hint("Код от Apple")).keyboardType(.numberPad).textContentType(.oneTimeCode)
+            TextField(tr("Код", "Code"), text: $code, prompt: hint(tr("Код от Apple", "Code from Apple"))).keyboardType(.numberPad).textContentType(.oneTimeCode)
                 .focused($field, equals: .code).modifier(Entry()).frame(width: 220)
                 .onAppear { code = "" }
-            Button("Готово") { talk.reply(AppleAnswer(code: code)) }.buttonStyle(Pill(tint: .brand)).disabled(code.count < 6)
+            Button(tr("Готово", "Done")) { talk.reply(AppleAnswer(code: code)) }.buttonStyle(Pill(tint: .brand)).disabled(code.count < 6)
         }
     }
 
@@ -117,18 +117,18 @@ struct SignInScreen: View {
         Text(explanation(question)).font(.text)
         HStack(spacing: 8) {
             ForEach(question.numbers, id: \.id) { number in
-                Button("SMS на \(number.text)") { talk.reply(AppleAnswer(sms: number.id)) }.buttonStyle(Pill(filled: false, tint: .white))
+                Button(tr("SMS на \(number.text)", "SMS to \(number.text)")) { talk.reply(AppleAnswer(sms: number.id)) }.buttonStyle(Pill(filled: false, tint: .white))
             }
-            if question.way != .device { Button("На мои устройства") { talk.reply(AppleAnswer(devices: true)) }.buttonStyle(Pill(filled: false, tint: .white)) }
+            if question.way != .device { Button(tr("На мои устройства", "To my devices")) { talk.reply(AppleAnswer(devices: true)) }.buttonStyle(Pill(filled: false, tint: .white)) }
         }
     }
 
     private func explanation(_ question: AppleQuestion) -> String {
-        let wrong = question.wrong == nil || question.way == .choose ? "" : "Код не подошёл. "
+        let wrong = question.wrong == nil || question.way == .choose ? "" : tr("Код не подошёл. ", "Wrong code. ")
         switch question.way {
-        case .device: return wrong + "Apple показала код на этом iPhone или на других ваших устройствах. Нажмите там «Разрешить» и введите код сюда."
-        case .sms: return wrong + "Код пришёл в SMS."
-        case .choose: return "Этот способ не сработал. Выберите, куда прислать код."
+        case .device: return wrong + tr("Apple показала код на этом iPhone или на других ваших устройствах. Нажмите там «Разрешить» и введите код сюда.", "Apple shows a code on this iPhone or on your other devices. Tap “Allow” there and enter the code here.")
+        case .sms: return wrong + tr("Код пришёл в SMS.", "The code came by SMS.")
+        case .choose: return tr("Этот способ не сработал. Выберите, куда прислать код.", "That did not work. Choose where to send the code.")
         }
     }
 

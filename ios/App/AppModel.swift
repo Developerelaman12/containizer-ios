@@ -34,6 +34,7 @@ final class AppModel {
     private(set) var isCured = false
     /// Stars and music, from evening to morning.
     private(set) var night = Night.now
+    private(set) var language = Language.now
     /// Where the cover of the chosen game lies on the screen. The game comes forward from there.
     @ObservationIgnored var cover: CGRect?
     @ObservationIgnored private var stop: (() -> Void)?
@@ -97,7 +98,7 @@ final class AppModel {
     /// Takes a folder with a game or an archive.
     func add(_ source: URL) {
         guard session == nil, adding == nil else {
-            session?.message = "Сначала выйдите из игры"
+            session?.message = tr("Сначала выйдите из игры", "Leave the game first")
             return Self.forget(source)
         }
         let isFolder = source.hasDirectoryPath, places = places
@@ -114,18 +115,18 @@ final class AppModel {
                 await change { [game] + $0.filter { $0.id != game.id } }
                 select(game)
                 screen = .details
-                if !isFolder { message = "Готово. Сам архив больше не нужен, его можно удалить" }
+                if !isFolder { message = tr("Готово. Сам архив больше не нужен, его можно удалить", "Done. The archive is not needed any more, you can delete it") }
             } catch is CancellationError {
             } catch Library.AddError.noGame {
-                message = "Здесь нет Windows-игры, готовой к запуску. Установщики не подходят"
+                message = tr("Здесь нет Windows-игры, готовой к запуску. Установщики не подходят", "There is no Windows game here that is ready to run. Installers do not work")
             } catch Zip.Trouble.broken {
-                message = "Архив повреждён или скачался не до конца. Скачайте его ещё раз"
+                message = tr("Архив повреждён или скачался не до конца. Скачайте его ещё раз", "The archive is damaged or was not fully downloaded. Download it again")
             } catch is Zip.Trouble {
-                message = "Этот архив приложение не откроет. Распакуйте его в «Файлах» и добавьте папку"
+                message = tr("Этот архив приложение не откроет. Распакуйте его в «Файлах» и добавьте папку", "The app cannot open this archive. Unpack it in Files and add the folder")
             } catch CocoaError.fileWriteOutOfSpace {
-                message = "На iPhone не хватает места для этой игры"
+                message = tr("На iPhone не хватает места для этой игры", "There is not enough space on the iPhone for this game")
             } catch {
-                message = "Не удалось добавить игру: \(error.localizedDescription)"
+                message = tr("Не удалось добавить игру: \(error.localizedDescription)", "Could not add the game: \(error.localizedDescription)")
             }
             adding = nil
         }
@@ -176,7 +177,7 @@ final class AppModel {
                 Care.keep(places).remove(game)
                 screen = .games
             } catch {
-                message = "Не удалось удалить игру: \(error.localizedDescription)"
+                message = tr("Не удалось удалить игру: \(error.localizedDescription)", "Could not delete the game: \(error.localizedDescription)")
             }
             await change { $0 }
         }
@@ -202,7 +203,7 @@ final class AppModel {
             previews += 1
             screen = .games
         } catch {
-            message = "Не удалось открыть эту картинку"
+            message = tr("Не удалось открыть эту картинку", "Could not open this picture")
         }
     }
 
@@ -234,6 +235,12 @@ final class AppModel {
 
     /// The app may stay open until the evening.
     func lookAtClock() { if night != Night.now { night = Night.now } }
+
+    func speak(_ language: Language) {
+        Language.choose(language)
+        self.language = language
+    }
+
     /// A game has its own sound.
     var hasMusic: Bool { night && (session?.isYard ?? true) }
 
@@ -255,7 +262,7 @@ final class AppModel {
         case .success(let list):
             games = list
             if game == nil { selected = list.first?.id }
-        case .failure: message = "Не удалось прочитать или сохранить список игр"
+        case .failure: message = tr("Не удалось прочитать или сохранить список игр", "Could not read or save the list of games")
         }
     }
 }

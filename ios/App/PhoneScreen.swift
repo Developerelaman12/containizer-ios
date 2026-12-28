@@ -28,29 +28,30 @@ struct PhoneScreen: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let limits {
-                        Text(limits.isEmpty ? "iPhone подходит для игр" : "Есть ограничения").font(.title).foregroundStyle(Color.brand)
-                        if limits.isEmpty { Text("Видеокарта поддерживается, памяти хватает.").font(.text) }
+                        Text(limits.isEmpty ? tr("iPhone подходит для игр", "This iPhone is good for games") : tr("Есть ограничения", "There are limits")).font(.title).foregroundStyle(Color.brand)
+                        if limits.isEmpty { Text(tr("Видеокарта поддерживается, памяти хватает.", "The graphics chip is supported and there is enough memory.")).font(.text) }
                         ForEach(limits, id: \.self) { Text("• " + $0.text).font(.text) }
                     }
-                    Text("Движок игр").font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
-                    Text(hasKey ? "Встроен. Ключ для запуска есть." : "Встроен. Для запуска нужен ключ. " + PairingKey.advice(phoneMakesIt: model.engine.makesKeys)).font(.text)
+                    Text(tr("Движок игр", "Game engine")).font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
+                    Text(hasKey ? tr("Встроен. Ключ для запуска есть.", "Built in. The key for starting games is there.") : tr("Встроен. Для запуска нужен ключ. ", "Built in. Starting games needs a key. ") + PairingKey.advice(phoneMakesIt: model.engine.makesKeys)).font(.text)
                     KeyButtons(makes: model.engine.makesKeys, make: { making = true }, choose: { choosing = true })
                     if let keyMessage { Text(keyMessage).font(.strong) }
                     RenewalView(renewal: model.renewal) { signingIn = true }
-                    Text("Управление").font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
-                    Text("Кнопки поверх игры. Попробуйте их на тестовой площадке и настройте под себя: так они будут выглядеть во всех играх, где вы не меняли их отдельно.").font(.text)
-                    Button("Попробовать") { model.practice() }.buttonStyle(Pill(filled: false, tint: .white))
+                    Text(tr("Управление", "Controls")).font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
+                    Text(tr("Кнопки поверх игры. Попробуйте их на тестовой площадке и настройте под себя: так они будут выглядеть во всех играх, где вы не меняли их отдельно.", "The buttons over a game. Try them on the test ground and arrange them as you like: they look like this in every game where you have not changed them separately.")).font(.text)
+                    Button(tr("Попробовать", "Try them")) { model.practice() }.buttonStyle(Pill(filled: false, tint: .white))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 24)
             }
             ScrollView(showsIndicators: false) {
                 if let phone = model.phone {
                     VStack(spacing: 0) {
-                        Fact("Процессор", phone.chip.isEmpty ? "Не определено" : phone.chip)
-                        Fact("Оперативная память", "\(phone.ramGb) ГБ")
-                        Fact("Место для больших игр", phone.addressesGb < 32 ? "мало" : "достаточно")
-                        Fact("Свободно на iPhone", Phone.free(model.places).map { "\($0 / 1_000_000_000) ГБ" } ?? "Не определено")
+                        Fact(tr("Процессор", "Processor"), phone.chip.isEmpty ? tr("Не определено", "Unknown") : phone.chip)
+                        Fact(tr("Оперативная память", "Memory"), tr("\(phone.ramGb) ГБ", "\(phone.ramGb) GB"))
+                        Fact(tr("Место для больших игр", "Room for large games"), phone.addressesGb < 32 ? tr("мало", "little") : tr("достаточно", "enough"))
+                        Fact(tr("Свободно на iPhone", "Free on the iPhone"), Phone.free(model.places).map { tr("\($0 / 1_000_000_000) ГБ", "\($0 / 1_000_000_000) GB") } ?? tr("Не определено", "Unknown"))
                         Fact("iOS", phone.system, last: true)
+                        languages.padding(.top, 14)
                     }
                 }
             }
@@ -58,7 +59,20 @@ struct PhoneScreen: View {
         .foregroundStyle(.white).padding(.top, 14)
         .keyImporter(isPresented: $choosing) { good in
             hasKey = PairingStore.hasKey
-            keyMessage = good ? "Ключ сохранён" : "Это не ключ для iPhone"
+            keyMessage = good ? tr("Ключ сохранён", "The key is saved") : tr("Это не ключ для iPhone", "This is not a key for an iPhone")
         }
+    }
+
+    /// Each in its own words, so that it is found from any other one.
+    private var languages: some View {
+        HStack(spacing: 12) {
+            ForEach(Language.allCases, id: \.self) { language in
+                let chosen = language == model.language
+                Button(language.name) { model.speak(language) }.buttonStyle(Pill(filled: chosen, tint: chosen ? .brand : .white))
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .environment(\.night, true)
     }
 }

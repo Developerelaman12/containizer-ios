@@ -18,7 +18,7 @@ final class DemoEngine: Engine {
     private(set) var end: GameEnd?
 
     init() {
-        note.text = "Это не игра: движка в этой сборке нет"
+        note.text = tr("Это не игра: движка в этой сборке нет", "This is not a game: this build has no engine")
         note.font = UIFont.face(.semibold, 14)
         note.textColor = .white
         note.textAlignment = .center

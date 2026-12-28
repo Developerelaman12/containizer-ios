@@ -10,16 +10,16 @@ struct AddScreen: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Добавить игру").font(.title)
+                Text(tr("Добавить игру", "Add a game")).font(.title)
                 HStack(alignment: .top, spacing: 24) {
-                    way("Архив ZIP", "Так игры скачиваются с сайтов. Распаковывать не нужно.") {
-                        Button("Выбрать архив") { choose(.zip) }.buttonStyle(Pill())
+                    way(tr("Архив ZIP", "ZIP archive"), tr("Так игры скачиваются с сайтов. Распаковывать не нужно.", "This is how websites give out games. No need to unpack it.")) {
+                        Button(tr("Выбрать архив", "Choose archive")) { choose(.zip) }.buttonStyle(Pill())
                     }
-                    way("Папка", "Если игра уже распакована.") {
-                        Button("Выбрать папку") { choose(.folder) }.buttonStyle(Pill(filled: false))
+                    way(tr("Папка", "Folder"), tr("Если игра уже распакована.", "If the game is already unpacked.")) {
+                        Button(tr("Выбрать папку", "Choose folder")) { choose(.folder) }.buttonStyle(Pill(filled: false))
                     }
-                    way("Ещё нет игры?", "На itch.io много бесплатных. Скачивайте версию для Windows.") {
-                        Link("Открыть itch.io", destination: URL(string: "https://itch.io/games/free/platform-windows")!).buttonStyle(Pill(filled: false))
+                    way(tr("Ещё нет игры?", "No game yet?"), tr("На itch.io много бесплатных. Скачивайте версию для Windows.", "itch.io has many free ones. Download the version for Windows.")) {
+                        Link(tr("Открыть itch.io", "Open itch.io"), destination: URL(string: "https://itch.io/games/free/platform-windows")!).buttonStyle(Pill(filled: false))
                     }
                 }
             }
@@ -57,14 +57,14 @@ struct Busy: View {
         VStack(alignment: .leading, spacing: 14) {
             switch adding {
             case .folder:
-                Text("Копирую игру…").font(.title)
+                Text(tr("Копирую игру…", "Copying the game…")).font(.title)
                 note
                 ProgressView().progressViewStyle(.linear)
             case .archive(let percent):
-                Text("Распаковываю игру…").font(.title)
+                Text(tr("Распаковываю игру…", "Unpacking the game…")).font(.title)
                 note
                 ProgressView(value: Double(percent), total: 100)
-                Button("Отменить", action: cancel).buttonStyle(Pill(filled: false)).padding(.top, 4)
+                Button(tr("Отменить", "Cancel"), action: cancel).buttonStyle(Pill(filled: false)).padding(.top, 4)
             }
         }
         .frame(width: 420, alignment: .leading)
@@ -73,5 +73,5 @@ struct Busy: View {
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
-    private var note: some View { Text("С большой игрой это несколько минут. Не закрывайте приложение.").font(.text) }
+    private var note: some View { Text(tr("С большой игрой это несколько минут. Не закрывайте приложение.", "A large game takes a few minutes. Do not close the app.")).font(.text) }
 }

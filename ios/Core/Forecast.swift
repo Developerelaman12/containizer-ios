@@ -23,17 +23,17 @@ enum Issue: CaseIterable {
 
     var text: String {
         switch self {
-        case .notAProgram: return "Выбранный файл не является программой"
-        case .unsupportedGame: return "Игра собрана для процессоров, которые мы не поддерживаем"
-        case .missingFile: return "Не хватает файлов игры: копия неполная"
-        case .antiCheat: return "В игре есть античит, он обычно не работает вне Windows"
-        case .oldSystem: return "Нужна iOS 26 или новее"
-        case .fewAddresses: return "iOS дала приложению мало места для больших игр. Обычно помогает установить его заново через iloader"
-        case .lowMemory: return "Мало оперативной памяти: игра может закрываться"
-        case .weakGraphics: return "Видеокарта старая: тяжёлые игры будут медленными"
-        case .directX12: return "Игра использует DirectX 12, он ещё не проверен"
-        case .graphicsMod: return "Рядом с игрой лежит изменённый графический файл, возможно, мод"
-        case .starter: return "Этот файл только запускает другую программу"
+        case .notAProgram: return tr("Выбранный файл не является программой", "The chosen file is not a program")
+        case .unsupportedGame: return tr("Игра собрана для процессоров, которые мы не поддерживаем", "The game is made for processors that we do not support")
+        case .missingFile: return tr("Не хватает файлов игры: копия неполная", "Files of the game are missing: the copy is incomplete")
+        case .antiCheat: return tr("В игре есть античит, он обычно не работает вне Windows", "The game has an anti-cheat, which usually does not work outside Windows")
+        case .oldSystem: return tr("Нужна iOS 26 или новее", "iOS 26 or later is needed")
+        case .fewAddresses: return tr("iOS дала приложению мало места для больших игр. Обычно помогает установить его заново через iloader", "iOS gave the app little room for large games. Installing it again with iloader usually helps")
+        case .lowMemory: return tr("Мало оперативной памяти: игра может закрываться", "Little memory: the game may close")
+        case .weakGraphics: return tr("Видеокарта старая: тяжёлые игры будут медленными", "The graphics chip is old: heavy games will be slow")
+        case .directX12: return tr("Игра использует DirectX 12, он ещё не проверен", "The game uses DirectX 12, which is not tested yet")
+        case .graphicsMod: return tr("Рядом с игрой лежит изменённый графический файл, возможно, мод", "There is a changed graphics file next to the game, maybe a mod")
+        case .starter: return tr("Этот файл только запускает другую программу", "This file only starts another program")
         }
     }
 }
@@ -70,6 +70,6 @@ func forecast(_ game: GameReport, on phone: Phone) -> [Issue] {
 
 /// The forecast in two words.
 func verdict(_ issues: [Issue]) -> String {
-    if issues.isEmpty { return "Препятствий не найдено" }
-    return issues.contains(where: \.stops) ? "Скорее всего, не запустится" : "Возможны проблемы"
+    if issues.isEmpty { return tr("Препятствий не найдено", "No obstacles found") }
+    return issues.contains(where: \.stops) ? tr("Скорее всего, не запустится", "Most likely it will not start") : tr("Возможны проблемы", "There may be problems")
 }

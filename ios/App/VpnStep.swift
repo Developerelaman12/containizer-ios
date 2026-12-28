@@ -17,12 +17,12 @@ struct VpnStep: View {
             HStack(spacing: 12) {
                 switch next {
                 case .download:
-                    Button("Скачать Clash Mi") { open(ClashMi.shop) }.buttonStyle(Pill(tint: .brand))
+                    Button(tr("Скачать Clash Mi", "Get Clash Mi")) { open(ClashMi.shop) }.buttonStyle(Pill(tint: .brand))
                 case .settings:
-                    Button("Настроить") { open(ClashMi.settings) { if $0 { prepared = true } } }.buttonStyle(Pill(tint: .brand))
+                    Button(tr("Настроить", "Set up")) { open(ClashMi.settings) { if $0 { prepared = true } } }.buttonStyle(Pill(tint: .brand))
                 case .on:
-                    Button("Включить VPN") { open(ClashMi.on) }.buttonStyle(Pill(tint: .brand))
-                    Button("Настроить") { open(ClashMi.settings) }.buttonStyle(Pill(filled: false, tint: .white))
+                    Button(tr("Включить VPN", "Turn on the VPN")) { open(ClashMi.on) }.buttonStyle(Pill(tint: .brand))
+                    Button(tr("Настроить", "Set up")) { open(ClashMi.settings) }.buttonStyle(Pill(filled: false, tint: .white))
                 }
             }
             .environment(\.night, true)
@@ -36,9 +36,9 @@ struct VpnStep: View {
 
     private func advice(_ step: ClashMi.Step) -> String {
         switch step {
-        case .download: return "Он нужен, чтобы iPhone мог обратиться сам к себе. Скачайте бесплатную программу Clash Mi и вернитесь сюда."
-        case .settings: return "Откроется Clash Mi: сохраните в нём настройку Containizer и вернитесь сюда. Это нужно один раз."
-        case .on: return "Откроется Clash Mi и включит VPN. В первый раз iPhone спросит разрешение. Потом вернитесь сюда."
+        case .download: return tr("Он нужен, чтобы iPhone мог обратиться сам к себе. Скачайте бесплатную программу Clash Mi и вернитесь сюда.", "It lets the iPhone talk to itself. Get the free app Clash Mi and come back here.")
+        case .settings: return tr("Откроется Clash Mi: сохраните в нём настройку Containizer и вернитесь сюда. Это нужно один раз.", "Clash Mi opens: save the Containizer profile there and come back here. This is needed only once.")
+        case .on: return tr("Откроется Clash Mi и включит VPN. В первый раз iPhone спросит разрешение. Потом вернитесь сюда.", "Clash Mi opens and turns on the VPN. The first time the iPhone asks for permission. Then come back here.")
         }
     }
 }

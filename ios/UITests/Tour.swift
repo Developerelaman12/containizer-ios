@@ -153,15 +153,36 @@ final class Tour: XCTestCase {
         try see("Выбрать архив", "adding at night")
     }
 
+    /// The simulator speaks English, and so does the app until the player chooses another language.
+    @MainActor
+    func testEnglish() throws {
+        open(["STEP": "0", "NIGHT": "0"], language: nil)
+        pictures = 70
+        app.tap()
+        try see("Play", "games in English")
+        try tap("About")
+        try see("Program", "game in English")
+        try tap("Add")
+        try see("Choose archive", "adding in English")
+        try tap("Phone")
+        try see("Processor", "phone in English")
+        try tap("Русский")
+        try see("Процессор", "phone in Russian")
+        try tap("English")
+        try see("Processor", "phone in English again")
+    }
+
     @MainActor private var app: XCUIApplication!
     @MainActor private var pictures = 0
 
     @MainActor
-    private func open(_ environment: [String: String]) {
+    private func open(_ environment: [String: String], language: String? = "ru") {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .landscapeLeft
         app = XCUIApplication()
         app.launchEnvironment = environment
+        // Without it the app speaks as the iPhone does or as the player has chosen.
+        if let language { app.launchArguments = ["-language", language] }
         app.launch()
     }
 

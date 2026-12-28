@@ -12,28 +12,28 @@ enum Keys {
     static func letter(_ c: Character) -> Int { Int(c.asciiValue!) }
 
     /// Everything that a button may press, for the list to choose from.
-    static let sections: [(title: String, codes: [Int])] = [
+    static var sections: [(title: String, codes: [Int])] { [
         // Space, Enter, Tab, Shift, Ctrl, Alt, Esc, Backspace.
-        ("Частые", [space, 0x0D, 0x09, shift, 0x11, 0x12, escape, 0x08]),
-        ("Мышь", [leftButton, rightButton, middleButton, wheelUp, wheelDown]),
-        ("Ходьба (стик)", [stickWasd, stickArrows]),
-        ("Буквы", Array(0x41...0x5A)),
-        ("Цифры", Array(0x31...0x39) + [0x30]),
-        ("Стрелки", [arrowUp, arrowDown, arrowLeft, arrowRight]),
+        (tr("Частые", "Common"), [space, 0x0D, 0x09, shift, 0x11, 0x12, escape, 0x08]),
+        (tr("Мышь", "Mouse"), [leftButton, rightButton, middleButton, wheelUp, wheelDown]),
+        (tr("Ходьба (стик)", "Walking (stick)"), [stickWasd, stickArrows]),
+        (tr("Буквы", "Letters"), Array(0x41...0x5A)),
+        (tr("Цифры", "Digits"), Array(0x31...0x39) + [0x30]),
+        (tr("Стрелки", "Arrows"), [arrowUp, arrowDown, arrowLeft, arrowRight]),
         ("F1–F12", Array(0x70...0x7B)),
-    ]
+    ] }
 
     /// Short enough for a button on the screen.
     static func name(_ code: Int) -> String {
         switch code {
-        case leftButton: return "ЛКМ"
-        case rightButton: return "ПКМ"
-        case middleButton: return "СКМ"
-        case wheelUp: return "Колесо ↑"
-        case wheelDown: return "Колесо ↓"
+        case leftButton: return tr("ЛКМ", "LMB")
+        case rightButton: return tr("ПКМ", "RMB")
+        case middleButton: return tr("СКМ", "MMB")
+        case wheelUp: return tr("Колесо ↑", "Wheel ↑")
+        case wheelDown: return tr("Колесо ↓", "Wheel ↓")
         case stickWasd: return "WASD"
-        case stickArrows: return "Стрелки"
-        case space: return "Пробел"
+        case stickArrows: return tr("Стрелки", "Arrows")
+        case space: return tr("Пробел", "Space")
         case arrowUp: return "↑"
         case arrowDown: return "↓"
         case arrowLeft: return "←"

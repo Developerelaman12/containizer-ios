@@ -22,20 +22,20 @@ struct ControlsLayer: View {
         let below = pad.map { session.controls.circle($0).y < session.controls.height / 2 } ?? false
         return HStack(spacing: 0) {
             if let pad {
-                button("Клавиша: \(Keys.name(pad.key))") { use = editor.setKey }
-                button("−", spoken: "Меньше") { editor.resize(-4) }
-                button("+", spoken: "Больше") { editor.resize(4) }
+                button(tr("Клавиша: \(Keys.name(pad.key))", "Key: \(Keys.name(pad.key))")) { use = editor.setKey }
+                button("−", spoken: tr("Меньше", "Smaller")) { editor.resize(-4) }
+                button("+", spoken: tr("Больше", "Larger")) { editor.resize(4) }
                 switch pad.only {
-                case nil: button("Видна всегда") { editor.showOnly(.pointer) }
-                case .pointer: button("Видна в «Палец»") { editor.showOnly(.camera) }
-                case .camera: button("Видна в «Обзор»") { editor.showOnly(nil) }
+                case nil: button(tr("Видна всегда", "Always shown")) { editor.showOnly(.pointer) }
+                case .pointer: button(tr("Видна в «Палец»", "Shown in Point")) { editor.showOnly(.camera) }
+                case .camera: button(tr("Видна в «Обзор»", "Shown in Look")) { editor.showOnly(nil) }
                 }
-                button("Удалить") { editor.remove() }
+                button(tr("Удалить", "Delete")) { editor.remove() }
             } else {
-                button("Добавить") { use = editor.add }
-                button(editor.canReturn ? "Вернуть" : "Сбросить") { if editor.canReturn { editor.undoReset() } else { session.resetPads() } }
+                button(tr("Добавить", "Add")) { use = editor.add }
+                button(editor.canReturn ? tr("Вернуть", "Undo") : tr("Сбросить", "Reset")) { if editor.canReturn { editor.undoReset() } else { session.resetPads() } }
             }
-            Button("Готово", action: session.endEditing)
+            Button(tr("Готово", "Done"), action: session.endEditing)
                 .font(.face(.bold, 14)).foregroundStyle(.black).padding(.horizontal, 18).frame(height: 48)
                 .background(Color.brand, in: Capsule.round)
         }
@@ -62,9 +62,9 @@ private struct KeyList: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("Что нажимает кнопка?").font(.face(.bold, 18))
+                    Text(tr("Что нажимает кнопка?", "What does the button press?")).font(.face(.bold, 18))
                     Spacer()
-                    Button("Назад", action: close).buttonStyle(Key()).frame(width: 96)
+                    Button(tr("Назад", "Back"), action: close).buttonStyle(Key()).frame(width: 96)
                 }
                 ForEach(Keys.sections, id: \.title) { section in
                     Text(section.title).font(.face(.bold, 14)).opacity(0.7).padding(.top, 10)
@@ -189,7 +189,7 @@ final class ControlsView: UIView {
                 UIColor(Color.brand).setStroke()
                 ring(c, c.radius + 4, 4).stroke()
             } else {
-                label(Circle(x: controls.width / 2, y: 92, radius: 400), "Тяните кнопку, чтобы передвинуть. Коснитесь, чтобы изменить.", false)
+                label(Circle(x: controls.width / 2, y: 92, radius: 400), tr("Тяните кнопку, чтобы передвинуть. Коснитесь, чтобы изменить.", "Drag a button to move it. Tap it to change it."), false)
             }
             return
         }
@@ -228,9 +228,9 @@ final class ControlsView: UIView {
 
     private func name(_ service: Service) -> String {
         switch service {
-        case .touch: return controls.touch == .pointer ? "Палец" : "Обзор"
-        case .hide: return controls.hidden ? "Кнопки" : "Скрыть"
-        case .menu: return "Меню"
+        case .touch: return controls.touch == .pointer ? tr("Палец", "Point") : tr("Обзор", "Look")
+        case .hide: return controls.hidden ? tr("Кнопки", "Buttons") : tr("Скрыть", "Hide")
+        case .menu: return tr("Меню", "Menu")
         }
     }
 }
