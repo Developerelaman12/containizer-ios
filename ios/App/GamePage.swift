@@ -133,7 +133,7 @@ struct GamePage: View {
     private var facts: String {
         let genres = game.genres.compactMap { Genre(rawValue: $0)?.name }.prefix(2)
         let rating = page?.rating.map { "★ " + String(format: "%.1f", $0).replacingOccurrences(of: ".", with: tr(",", ".")) }
-        return ([page?.author, rating].compactMap { $0 } + genres + (game.checked == true ? [tr("Проверено на iPhone", "Tried on an iPhone")] : [])).joined(separator: "  ·  ")
+        return ([page?.author, rating].compactMap { $0 } + genres + (game.checked == true ? [tr("Проверено", "Tried")] : [])).joined(separator: "  ·  ")
     }
 
     @ViewBuilder private var action: some View {

@@ -115,6 +115,8 @@ final class Tour: XCTestCase {
         let wrong = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Код не подошёл")).firstMatch
         for _ in 0..<6 where !wrong.exists {
             if no.exists { no.tap() }
+            // The window may have come while the code was typed and taken it away.
+            if done.exists, !done.isEnabled { try write("111111", in: app.textFields.firstMatch) }
             if done.exists, done.isHittable { done.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
             if wrong.waitForExistence(timeout: 10) { break }
         }

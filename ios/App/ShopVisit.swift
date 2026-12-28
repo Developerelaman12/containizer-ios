@@ -70,7 +70,9 @@ final class ShopVisit {
     /// The site answers such a question with an address.
     private func ask(_ what: String, _ token: String, _ words: [URLQueryItem] = []) async throws -> URL {
         struct Answer: Decodable { let url: URL? }
-        var request = URLRequest(url: page.appending(path: what).appending(queryItems: words))
+        let address = page.appending(path: what)
+        // Without words there must be no question mark either.
+        var request = URLRequest(url: words.isEmpty ? address : address.appending(queryItems: words))
         var form = URLComponents()
         form.queryItems = [URLQueryItem(name: "csrf_token", value: token)]
         // A plus means a space there.

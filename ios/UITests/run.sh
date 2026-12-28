@@ -33,7 +33,7 @@ do_walk() {
     # A small internet for the library: a list of games, their pages and an archive.
     cp "$(documents)/Inbox/polar.zip" build/site/polar-windows.zip
     python3 UITests/Site/serve.py build/site/polar-windows.zip >build/site.log 2>&1 &
-    trap "kill $!" EXIT
+    trap "kill $!; grep -v 'picture/' build/site.log | tail -40" EXIT
     TEST_RUNNER_PICTURES=$PWD/build/pictures xcode test-without-building -collect-test-diagnostics never
     # What another app has passed on is a copy.
     [ ! -e "$(documents)/Inbox/polar.zip" ] || { echo "The archive stayed after its game was taken" >&2; exit 1; }
