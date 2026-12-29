@@ -1,0 +1,81 @@
+--- a/dxmt/src/winemetal/unix/winemetal_unix.c
++++ b/dxmt/src/winemetal/unix/winemetal_unix.c
+@@ -1278,6 +1278,67 @@
+   return keep ? options : (options & ~(MTLResourceOptions)MTLResourceCPUCacheModeMask);
+ }
+ 
++/* Containizer: large buffers that the processor fills may lie in a file on the storage of the phone. iOS counts the
++ * memory of an app up to a limit (4096 MB on an iPhone 13 Pro) and ends it there, but pages that belong to a file are
++ * not counted: when they are not used, iOS writes them out and takes them away. FNaF: BLOOD & GEARS loads hundreds of
++ * packed pictures before it shows them; each waits as a copy in such a buffer, 2265 MB of them when the game was ended
++ * (log of 2026-12-29). Only with CONTAINIZER_FILE_BUFFERS=1. Each buffer has a file of its own that has no name any
++ * more, so it is gone with the buffer, or with the app. Where anything fails, Metal makes the buffer as before. */
++static _Atomic unsigned long long file_buffer_bytes, file_buffer_count, file_buffer_made;
++
++static id<MTLBuffer>
++file_buffer_new(id<MTLDevice> device, uint64_t length, MTLResourceOptions options) {
++  static int on = -1;
++  static unsigned long long limit;
++  static char folder[900];
++  static _Atomic unsigned refused, name;
++  if (on < 0) {
++    const char *e = getenv("CONTAINIZER_FILE_BUFFERS"), *max = getenv("CONTAINIZER_FILE_BUFFERS_MB");
++    limit = (max && atoll(max) > 0 ? (unsigned long long)atoll(max) : 6144ull) << 20;
++    snprintf(folder, sizeof folder, "%s", [NSTemporaryDirectory() fileSystemRepresentation] ?: "");
++    on = e && e[0] == '1' && folder[0];
++    fprintf(stderr, "[file-buffers] %s (CONTAINIZER_FILE_BUFFERS=1 turns it on), at most %llu MB in %s\n", on ? "on" : "off",
++            limit >> 20, folder);
++  }
++  if (on != 1 || length < (256u << 10) || (options & MTLResourceStorageModeMask) != MTLResourceStorageModeShared) return nil;
++  if (atomic_load(&refused) >= 8) return nil;   /* Metal does not take such memory here: do not try for ever */
++  size_t size = ((size_t)length + 16383) & ~(size_t)16383;
++  if (atomic_load(&file_buffer_bytes) + size > limit) return nil;
++  char path[1024];
++  snprintf(path, sizeof path, "%s/containizer-buffer-%d-%u", folder, (int)getpid(), atomic_fetch_add(&name, 1));
++  int fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0600);
++  if (fd < 0) return nil;
++  unlink(path);
++  /* The room is taken now: a write into a page for which the storage has no room would end the app. */
++  fstore_t room = {F_ALLOCATEALL, F_PEOFPOSMODE, 0, (off_t)size, 0};
++  void *memory = MAP_FAILED;
++  if (fcntl(fd, F_PREALLOCATE, &room) != -1 && ftruncate(fd, (off_t)size) == 0)
++    memory = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++  close(fd);
++  if (memory == MAP_FAILED) {
++    if (atomic_fetch_add(&refused, 1) < 8) fprintf(stderr, "[file-buffers] no file of %zu bytes: %s\n", size, strerror(errno));
++    return nil;
++  }
++  id<MTLBuffer> buffer = [device newBufferWithBytesNoCopy:memory
++                                                   length:size
++                                                  options:options
++                                              deallocator:^(void *pointer, NSUInteger bytes) {
++                                                munmap(pointer, bytes);
++                                                atomic_fetch_sub(&file_buffer_bytes, bytes);
++                                                atomic_fetch_sub(&file_buffer_count, 1);
++                                              }];
++  if (!buffer) {
++    munmap(memory, size);
++    if (atomic_fetch_add(&refused, 1) < 8) fprintf(stderr, "[file-buffers] Metal refused a file of %zu bytes\n", size);
++    return nil;
++  }
++  unsigned long long bytes = atomic_fetch_add(&file_buffer_bytes, size) + size, count = atomic_fetch_add(&file_buffer_count, 1) + 1,
++                     made = atomic_fetch_add(&file_buffer_made, 1) + 1;
++  if (made <= 4 || !(made & 255))
++    fprintf(stderr, "[file-buffers] #%llu: %zu bytes; %llu buffers with %llu MB lie in files now\n", made, size, count, bytes >> 20);
++  return buffer;
++}
++
+ static NTSTATUS
+ CREATES(_MTLDevice_newBuffer)(void *obj) {
+   struct unixcall_mtldevice_newbuffer *params = obj;
+@@ -1407,7 +1468,9 @@
+                 ((uintptr_t)info->memory.ptr & 16383) ? "no" : "yes");
+     }
+   } else {
+-    buffer = [device newBufferWithLength:info->length options:madeira_cpu_cache_mode((MTLResourceOptions)info->options)];
++    buffer = file_buffer_new(device, info->length, madeira_cpu_cache_mode((MTLResourceOptions)info->options));
++    if (!buffer)
++      buffer = [device newBufferWithLength:info->length options:madeira_cpu_cache_mode((MTLResourceOptions)info->options)];
+     info->memory.ptr = [buffer storageMode] == MTLStorageModePrivate ? NULL : [buffer contents];
+   }
+   params->ret = (obj_handle_t)buffer;

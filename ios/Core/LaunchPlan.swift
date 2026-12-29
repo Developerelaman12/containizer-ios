@@ -117,6 +117,12 @@ struct LaunchPlan: Equatable {
             let file = min(8192, room.free >> 20 - 3072)
             if file >= 1024 { (settings["swap-mb"], settings["swap-mode"]) = (String(file), "2") }
             environment["MADEIRA_DXMT_RING_TRIM"] = "1"
+            // Godot loads its pictures long before it shows them, and each waited as a copy in the memory of the video chip:
+            // 2265 MB when FNaF: BLOOD & GEARS was ended. These copies lie in files now, which iOS does not count.
+            if game.report.engine == .godot, file >= 1024 {
+                environment["CONTAINIZER_FILE_BUFFERS"] = "1"
+                environment["CONTAINIZER_FILE_BUFFERS_MB"] = String(min(6144, file))
+            }
             let isUnreal = game.report.engine == .unreal
             if room.isSmall || room.isLow && isUnreal {
                 // Unreal takes its memory in small pieces, more than a gigabyte in all, and only those of 4 MB went to the

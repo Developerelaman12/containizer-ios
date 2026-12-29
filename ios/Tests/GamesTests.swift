@@ -260,6 +260,10 @@ func gamesTests() {
         let godot = plan(gb, engine: .godot)
         equal([godot.settings["swap-mode"], godot.environment["MADEIRA_DXMT_BC_ASTC"], godot.environment["DXMT_CONFIG"]], ["2", "1", nil])
         equal(godot.environment["MADEIRA_D3D11_GETDATA_PARK"], nil)
+        equal([godot.environment["CONTAINIZER_FILE_BUFFERS"], godot.environment["CONTAINIZER_FILE_BUFFERS_MB"]], ["1", "6144"])
+        equal(packed.environment["CONTAINIZER_FILE_BUFFERS"], nil)
+        equal(plan(gb, free: 4 * gb, engine: .godot).environment["CONTAINIZER_FILE_BUFFERS_MB"], "1024")
+        equal(plan(gb, free: 3 * gb, engine: .godot).environment["CONTAINIZER_FILE_BUFFERS"], nil)
         // An Unreal game does not ask the video chip without a pause; other games are left as they are.
         equal(packed.environment["MADEIRA_D3D11_GETDATA_PARK"], "2")
         equal(plan(gb, engine: .unity).environment["MADEIRA_D3D11_GETDATA_PARK"], nil)
