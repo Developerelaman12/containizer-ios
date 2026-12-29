@@ -109,7 +109,10 @@ struct LaunchPlan: Equatable {
         default: break
         }
         // Unreal packs its files, so a game of it needs much more memory than they show: one of less than 2 GB took 4 GB.
-        if let room, room.isTight || game.report.engine == .unreal, game.report.architecture == .x64 {
+        // Godot does the same: FNaF: BLOOD & GEARS, 1.2 GB of files, held 231 packed pictures that took 2.5 GB unpacked and
+        // reached the limit of 4 GB while its first night loaded (log of 2026-12-29).
+        let packsFiles = game.report.engine == .unreal || game.report.engine == .godot
+        if let room, room.isTight || packsFiles, game.report.architecture == .x64 {
             // What does not fit into the memory waits in a file. Some room is left for the iPhone itself.
             let file = min(8192, room.free >> 20 - 3072)
             if file >= 1024 { (settings["swap-mb"], settings["swap-mode"]) = (String(file), "2") }

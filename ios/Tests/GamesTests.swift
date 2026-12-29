@@ -256,6 +256,10 @@ func gamesTests() {
         // With the other setting the engine would leave pictures unpacked.
         equal(["MADEIRA_DXMT_BC_ASTC", "MADEIRA_DXMT_ASTC_CLAMP", "DXMT_CONFIG"].map { packed.environment[$0] }, ["1", "1", nil])
         equal(plan(4 * gb, engine: .unreal).environment["DXMT_CONFIG"], "d3d11.mipClampBC=2")
+        // Godot packs its files too.
+        let godot = plan(gb, engine: .godot)
+        equal([godot.settings["swap-mode"], godot.environment["MADEIRA_DXMT_BC_ASTC"], godot.environment["DXMT_CONFIG"]], ["2", "1", nil])
+        equal(godot.environment["MADEIRA_D3D11_GETDATA_PARK"], nil)
         // An Unreal game does not ask the video chip without a pause; other games are left as they are.
         equal(packed.environment["MADEIRA_D3D11_GETDATA_PARK"], "2")
         equal(plan(gb, engine: .unity).environment["MADEIRA_D3D11_GETDATA_PARK"], nil)
