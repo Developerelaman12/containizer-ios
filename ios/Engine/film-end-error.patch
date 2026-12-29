@@ -1,0 +1,28 @@
+--- a/dxmt/src/winemetal/unix/winemetal_unix.c	2026-12-29 00:38:41.724653213 +0600
++++ d/dxmt/src/winemetal/unix/winemetal_unix.c	2026-12-29 09:49:10.813807703 +0600
+@@ -1859,6 +1859,10 @@
+     params->ret = 0;
+     return wmtr_unimplemented("NSObject_description");
+   }
++  /* Containizer: when the device of a film goes away, a frame of it may end with an error whose text cannot be
++   * read any more. The reading then stops in the middle, and the caller took what was left in `ret` for a text:
++   * the game closed with "unrecognized selector". Now a text is there before the reading begins. */
++  params->ret = (obj_handle_t)@"(no description: the object could not be read)";
+   params->ret = (obj_handle_t)[(NSObject *)params->handle description];
+   return STATUS_SUCCESS;
+ }
+@@ -6833,6 +6837,14 @@
+ _MTLCommandBuffer_error(void *obj) {
+   struct unixcall_generic_obj_obj_ret *params = obj;
+   params->ret = (obj_handle_t)[(id<MTLCommandBuffer>)params->handle error];
++  if (params->ret) {
++    /* Containizer: which error a frame has ended with, for the log. */
++    static _Atomic unsigned said;
++    if (atomic_fetch_add(&said, 1) < 30) {
++      NSError *error = (NSError *)params->ret;
++      fprintf(stderr, "[cmdbuf-error] %s code %ld\n", [[error domain] UTF8String] ?: "?", (long)[error code]);
++    }
++  }
+   return STATUS_SUCCESS;
+ }
+ 
