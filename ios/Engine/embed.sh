@@ -12,6 +12,8 @@ ditto runtime "$app"
 # windows/repair.sh "$app"
 # The shader compiler stood still for ever on a shader of a Godot game.
 windows/repair-shaders.sh "$app"
+# Models with bones and particles of Godot games stood still or were not there.
+windows/repair-stream-output.sh "$app"
 # Files of Microsoft, which the notices of the engine leave out too. Wine has its own ones, all but MFC.
 rm -f "$app"/x86_64-vcruntime/*.dll "$app/x86_64-opengl/dxil.dll"
 ditto source/app/Madeira/fonts-core "$app/fonts-core"

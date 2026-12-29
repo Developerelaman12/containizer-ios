@@ -1,0 +1,38 @@
+Direct3D 11 can keep what a vertex shader computed in a buffer ("stream output"). The engine replaces it, but only if
+the call asks for no picture at the same time and says how far apart the results lie. ANGLE, through which Godot games
+draw here, does neither: it passes stream 0 and no strides, which means "one after another", and draws the picture in a
+second step anyway. The engine then took the vertex shader for a geometry shader, and nothing was computed: Godot moves
+every model with bones and every cloud of particles this way (FNaF: BLOOD & GEARS, log of 2026-12-29: 8 refusals
+"CreateGeometryShaderWithStreamOutput: not supported"). Now a vertex shader is always replaced, and strides that are
+missing are counted. A real geometry shader goes the old way.
+repair-stream-output.sh makes this change in the finished file of the engine, stream-output.s is its machine code.
+
+--- a/dxmt/src/d3d11/d3d11_device.cpp
++++ b/dxmt/src/d3d11/d3d11_device.cpp
+@@ -529,15 +529,16 @@
+     InitReturnPtr(ppGeometryShader);
+-    if (pClassLinkage != nullptr)
+-      WARN("Class linkage not supported");
+ 
+-    if (NumEntries > 0 && RasterizedStream == D3D11_SO_NO_RASTERIZED_STREAM &&
+-        ((char *)pShaderBytecode)[0] == 'D' &&
+-        ((char *)pShaderBytecode)[1] == 'X' &&
+-        ((char *)pShaderBytecode)[2] == 'B' &&
+-        ((char *)pShaderBytecode)[3] == 'C') {
+-      // FIXME: ensure the input shader is a vertex shader
+-      WARN("Emulate stream output");
++    if (NumEntries > 0 && ((char *)pShaderBytecode)[0] == 'D' && ((char *)pShaderBytecode)[1] == 'X' &&
++        (RasterizedStream == D3D11_SO_NO_RASTERIZED_STREAM || IsVertexShader(pShaderBytecode))) {
++      UINT stride = 0;
++      if (!NumStrides) {
++        for (UINT i = 0; i < NumEntries; i++)
++          stride += pSODeclaration[i].ComponentCount * 4;
++        pBufferStrides = &stride;
++        NumStrides = 1;
++      }
+ 
+       Com<IMTLD3D11StreamOutputLayout> so_layout;
+       HRESULT hr = pipeline_cache_->AddStreamOutputLayout(
+           pShaderBytecode, NumEntries, pSODeclaration, NumStrides,
+-          pBufferStrides, RasterizedStream, &so_layout);
++          pBufferStrides, D3D11_SO_NO_RASTERIZED_STREAM, &so_layout);
