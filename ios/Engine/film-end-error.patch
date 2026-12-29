@@ -1,5 +1,5 @@
 --- a/dxmt/src/winemetal/unix/winemetal_unix.c	2026-12-29 00:38:41.724653213 +0600
-+++ d/dxmt/src/winemetal/unix/winemetal_unix.c	2026-12-29 09:49:10.813807703 +0600
++++ b/dxmt/src/winemetal/unix/winemetal_unix.c	2026-12-29 09:49:10.813807703 +0600
 @@ -1859,6 +1859,10 @@
      params->ret = 0;
      return wmtr_unimplemented("NSObject_description");
