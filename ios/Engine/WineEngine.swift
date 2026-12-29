@@ -148,7 +148,11 @@ final class WineEngine: Engine {
     func signs(of game: Game, after end: Run.End, lastTime: Bool) async -> Signs {
         fflush(stderr)
         let log = places.documents.appendingPathComponent(lastTime ? "madeira-log.prev.txt" : "madeira-log.txt")
-        return await Self.apart { SelfRepair.signs(in: log, after: end, of: game.title) }
+        return await Self.apart {
+            var signs = SelfRepair.signs(in: log, after: end, of: game.title)
+            signs.add((try? Data(contentsOf: log, options: .mappedIfSafe)).flatMap(Fullness.read))
+            return signs
+        }
     }
 
     func work(lastTime: Bool) async -> [Work] {

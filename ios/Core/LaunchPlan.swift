@@ -31,6 +31,9 @@ struct LaunchPlan: Equatable {
     let environment: [String: String]
     /// Lines of the engine's settings file.
     let settings: [String: String]
+    /// How hard the game saves memory: 0 is what its files and the phone ask for, more is after the memory ran out.
+    let saving: Int
+    static let mostSaving = 2, savingName = "saving"
     /// Lines of the game's own settings file, only for Unreal.
     let unreal: [String: String]
 
@@ -42,7 +45,9 @@ struct LaunchPlan: Equatable {
         let news = server.lines(for: game)
         // The largest game so far has used 280 of them.
         let pool = care.lines["pool"].flatMap(Int.init) ?? (news.settings["pool"] ?? nil).flatMap(Int.init).map { min(max($0, 256), 1024) }
-        codeMemory = pool ?? (room?.isSmall == true ? 384 : 512)
+        let saving = min(max((care.lines[Self.savingName] ?? news.settings[Self.savingName] ?? nil).flatMap(Int.init) ?? 0, 0), Self.mostSaving)
+        self.saving = saving
+        codeMemory = pool ?? (room?.isSmall == true || saving > 1 ? 384 : 512)
         let path = "C:\\Games\\" + game.exe.replacingOccurrences(of: "/", with: "\\")
         var environment = [
             "LC_ALL": Self.locale(language),
@@ -115,30 +120,31 @@ struct LaunchPlan: Equatable {
         // Godot does the same: FNaF: BLOOD & GEARS, 1.2 GB of files, held 231 packed pictures that took 2.5 GB unpacked and
         // reached the limit of 4 GB while its first night loaded (log of 2026-12-29).
         let packsFiles = game.report.engine == .unreal || game.report.engine == .godot
-        if let room, room.isTight || packsFiles, game.report.architecture == .x64 {
+        if let room, room.isTight || packsFiles || saving > 0, game.report.architecture == .x64 {
             // What does not fit into the memory waits in a file. Some room is left for the iPhone itself.
             let file = min(8192, room.free >> 20 - 3072)
             if file >= 1024 { (settings["swap-mb"], settings["swap-mode"]) = (String(file), "2") }
             environment["MADEIRA_DXMT_RING_TRIM"] = "1"
             // Godot loads its pictures long before it shows them, and each waited as a copy in the memory of the video chip:
             // 2265 MB when FNaF: BLOOD & GEARS was ended. These copies lie in files now, which iOS does not count.
-            if game.report.engine == .godot, file >= 1024 {
+            // Other games have not needed that yet, so there it is the last step.
+            if game.report.engine == .godot || saving > 1, file >= 1024 {
                 environment["CONTAINIZER_FILE_BUFFERS"] = "1"
                 environment["CONTAINIZER_FILE_BUFFERS_MB"] = String(min(6144, file))
             }
             let isUnreal = game.report.engine == .unreal
-            if room.isSmall || room.isLow && isUnreal {
+            if room.isSmall || room.isLow && isUnreal || saving > 0 {
                 // Unreal takes its memory in small pieces, more than a gigabyte in all, and only those of 4 MB went to the
                 // file. Now they may all wait there. The game hears of less video memory. Found by the authors of the engine
                 // for Deep Rock Galactic, also made with Unreal.
                 if file >= 1024 { environment["MADEIRA_SWAP_MIN_KB"] = "64" }
-                settings["vram-mb"] = "768"
+                settings["vram-mb"] = saving > 1 ? "512" : "768"
                 // The program of an Unreal game is 150 MB and was in the memory twice. Now it is there once, and in the file.
                 if isUnreal {
                     environment["MADEIRA_X64_IMAGE_NOCOPY"] = "1"
                     // Films of 2560x1440 took 300 to 600 MB each. The game draws 1280x720, so more of a film is never seen,
                     // and the decoder must not run far ahead of it.
-                    environment["MADEIRA_FILM_LINES"] = "720"
+                    environment["MADEIRA_FILM_LINES"] = saving > 1 ? "540" : "720"
                     environment["MADEIRA_WG_AVC_REFUSE"] = "1"
                     if file >= 1024 { settings["swap-images"] = "1" }
                 }
@@ -147,13 +153,19 @@ struct LaunchPlan: Equatable {
                 // Pictures are packed again in the way of the iPhone, and large ones lose the finest of their sizes, which
                 // is hardly seen on such a small screen.
                 environment["MADEIRA_DXMT_BC_ASTC"] = "1"
-                environment["MADEIRA_DXMT_ASTC_CLAMP"] = "1"
+                environment["MADEIRA_DXMT_ASTC_CLAMP"] = saving > 1 ? "2" : "1"
                 // With this setting only those are packed that come at once with their data. The rest stay unpacked and lose
                 // two sizes to be as small. A picture with a single size cannot lose any: the menus and portraits of an Unreal
                 // game with few files took 1.1 GB instead of 0.3 and ended it. There all are packed.
-                if room.isTight { environment["DXMT_CONFIG"] = "d3d11.mipClampBC=2" }
+                if room.isTight { environment["DXMT_CONFIG"] = "d3d11.mipClampBC=\(saving > 1 ? 3 : 2)" }
             }
+        } else if let room, saving > 0, !room.readsPacked {
+            // A 32-bit game: only its pictures can be smaller.
+            environment["MADEIRA_DXMT_BC_ASTC"] = "1"
+            environment["MADEIRA_DXMT_ASTC_CLAMP"] = String(saving)
         }
+        // Here the pictures are packed already, and each step takes the finest of their sizes away.
+        if saving > 0, room?.readsPacked == true { environment["DXMT_CONFIG"] = "d3d11.mipClampBC=\(saving)" }
         // What a kind of games needs is said above. This is for single games.
         environment.merge(GameRepairs.environment(for: game, steam: steam)) { ours, _ in ours }
         // The server knows what was found out after this version of the app. The engine looks for some names only in its file.
@@ -164,6 +176,8 @@ struct LaunchPlan: Equatable {
             settings[name] = value
             if name.hasPrefix(Self.env) { environment[String(name.dropFirst(Self.env.count))] = value }
         }
+        // The engine does not know this one.
+        settings[Self.savingName] = nil
         self.environment = environment
         self.settings = settings
         unreal = game.report.engine == .unreal ? Unreal.settings(percent: sharpness?.percent ?? 100, room: room) : [:]
@@ -173,7 +187,8 @@ struct LaunchPlan: Equatable {
 
     /// `name` is one of the settings file.
     func has(_ name: String, _ value: String) -> Bool {
-        settings[name] == value || (name.hasPrefix(Self.env) && environment[String(name.dropFirst(Self.env.count))] == value)
+        if name == Self.savingName { return saving >= Int(value) ?? 0 }
+        return settings[name] == value || (name.hasPrefix(Self.env) && environment[String(name.dropFirst(Self.env.count))] == value)
     }
 
     var settingsFile: String {

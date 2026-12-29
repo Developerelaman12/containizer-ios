@@ -6,6 +6,12 @@ struct Repair: Codable, Equatable {
     var id: String
     /// As in the settings file of the engine: "env.NAME" is for its environment.
     var lines: [String: String]
+
+    /// More of the same, such as the next step of saving memory.
+    func goesOn(from other: Repair) -> Bool {
+        guard lines.count == 1, other.lines.count == 1, let (name, value) = lines.first, let more = Int(value), let less = other.lines[name].flatMap(Int.init) else { return false }
+        return more > less
+    }
 }
 
 /// What the log of a game tells.
@@ -68,9 +74,8 @@ struct Care: Codable, Equatable {
             (trial, before) = (nil, nil)
         }
         guard run.isBad else { return }
-        let taken = Set(kept.flatMap(\.lines.keys))
         trial = signs.repairs.first { repair in
-            taken.isDisjoint(with: repair.lines.keys) && !tried.contains { $0.id == repair.id || $0.lines == repair.lines }
+            kept.allSatisfy { repair.goesOn(from: $0) || Set($0.lines.keys).isDisjoint(with: repair.lines.keys) } && !tried.contains { $0.id == repair.id || $0.lines == repair.lines }
                 && !repair.lines.allSatisfy { plan.has($0.key, $0.value) }
         }
         before = trial == nil ? nil : run
