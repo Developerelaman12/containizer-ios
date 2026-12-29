@@ -10,6 +10,8 @@ ditto runtime "$app"
 # 0.12), every time at the end of a film. Without it the same game played 13 minutes and 130 films, and about 8 MB
 # stay behind for every film. It comes back when the end of a film is safe.
 # windows/repair.sh "$app"
+# The shader compiler stood still for ever on a shader of a Godot game.
+windows/repair-shaders.sh "$app"
 # Files of Microsoft, which the notices of the engine leave out too. Wine has its own ones, all but MFC.
 rm -f "$app"/x86_64-vcruntime/*.dll "$app/x86_64-opengl/dxil.dll"
 ditto source/app/Madeira/fonts-core "$app/fonts-core"

@@ -1,0 +1,45 @@
+The shader compiler of Wine (vkd3d-shader, in wined3d.dll) looked for choices "c ? x : y" that are decided already
+because they stand inside a choice by the same c. It walked through every expression below, and through one that is
+used in two places twice. A shader with long chains of such expressions took for ever: FNaF: BLOOD & GEARS, a Godot game
+drawing through ANGLE, stood still for six minutes and longer when its first night began, one thread busy in this
+function (log of 2026-12-29). Now it only follows choices by the same condition that stand directly inside each
+other, which is one path. What it no longer finds stays in the shader as it was written, which is correct.
+repair-shaders.sh makes this change in the finished file of the engine.
+
+--- a/wine/libs/vkd3d/libs/vkd3d-shader/hlsl_codegen.c
++++ b/wine/libs/vkd3d/libs/vkd3d-shader/hlsl_codegen.c
+@@ -10085,10 +10085,7 @@
+         struct hlsl_block *block, const struct hlsl_ir_node *cond, bool cond_value,
+         struct hlsl_ir_node *instr, const struct vkd3d_shader_location *loc)
+ {
+-    struct hlsl_ir_node *operands[HLSL_MAX_OPERANDS] = {0};
+     struct hlsl_ir_expr *expr;
+     struct hlsl_ir_node *res;
+-    bool progress = false;
+-    unsigned int i;
+ 
+     if (instr->type != HLSL_IR_EXPR)
+         return NULL;
+@@ -10102,22 +10099,6 @@
+         return res ? res : x;
+     }
+ 
+-    for (i = 0; i < HLSL_MAX_OPERANDS; ++i)
+-    {
+-        if (!expr->operands[i].node)
+-            break;
+-
+-        operands[i] = evaluate_conditionals_recurse(ctx, block, cond, cond_value, expr->operands[i].node, loc);
+-
+-        if (operands[i])
+-            progress = true;
+-        else
+-            operands[i] = expr->operands[i].node;
+-    }
+-
+-    if (progress)
+-        return hlsl_block_add_expr(ctx, block, expr->op, operands, expr->node.data_type, loc);
+-
+     return NULL;
+ }
+ 
