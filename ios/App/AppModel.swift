@@ -56,6 +56,7 @@ final class AppModel {
     let sounds = Sounds()
     let shop = Shop()
     let downloads = Downloads(.standard)
+    private let repairs = RepairsLoader()
     let renewal = Renewal(signer: EngineChoice.signer, engine: EngineChoice.engine, places: .standard)
     private let pads = PadStore(.standard)
     private let settings = PerGame<GameSettings>(folder: Places.standard.support.appendingPathComponent("settings"))
@@ -73,7 +74,8 @@ final class AppModel {
         let next = NextStart.keep(places).take(), note = RunningNote.keep(places).take()
         if let note, let game = games.first(where: { $0.folder == note.folder }) {
             let run = Run(end: note.left || note.away ? .left : .closed, seconds: note.seconds, shown: note.shown)
-            let plan = LaunchPlan(game, steam: GameRepairs.steamNumber(of: game, places), care: Care.keep(places).read(game) ?? Care())
+            let plan = LaunchPlan(
+                game, steam: GameRepairs.steamNumber(of: game, places), care: Care.keep(places).read(game) ?? Care(), server: ServerRepairs.kept(places))
             isCured = await engine.care(for: game, after: run, plan, lastTime: true, places)
         }
         if let early {
@@ -89,6 +91,9 @@ final class AppModel {
         await renewal.look()
         if session == nil, message == nil { message = renewal.warning }
     }
+
+    /// Asks for new repairs of games. Nothing waits for them.
+    func askForRepairs() { Task { await repairs.look(places) } }
 
     /// Games may also be copied from a computer or with the Files app.
     func refresh() async {

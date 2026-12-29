@@ -26,7 +26,10 @@ struct ContainizerApp: App {
             .preferredColorScheme(model.night ? .dark : .light)
             .statusBarHidden()
             .persistentSystemOverlays(.hidden)
-            .task { await model.start() }
+            .task {
+                model.askForRepairs()
+                await model.start()
+            }
             .onOpenURL { model.open($0) }
             #if !ENGINE
             // The walk through the screens cannot pass a file on.
@@ -41,6 +44,7 @@ struct ContainizerApp: App {
             .onChange(of: model.hasMusic && phase == .active, initial: true) { _, on in model.sounds.setMusic(on) }
             .onChange(of: phase) {
                 if phase == .active {
+                    model.askForRepairs()
                     Task {
                         await model.refresh()
                         // The first time it is a part of the start.

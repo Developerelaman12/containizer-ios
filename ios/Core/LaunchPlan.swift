@@ -35,16 +35,19 @@ struct LaunchPlan: Equatable {
     let unreal: [String: String]
 
     /// `language` is the first one of the iPhone, such as "ru-KG".
-    /// `steam` is the number of the game in Steam, `care` what the game got after its failures, `sharpness` is for Unreal.
-    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil, steam: Int? = nil, care: Care = Care(), sharpness: Sharpness? = nil) {
+    /// `steam` is the number of the game in Steam, `care` what the game got after its failures, `sharpness` is for Unreal,
+    /// `server` are the repairs that came from our server.
+    init(_ game: Game, language: String = Locale.preferredLanguages.first ?? "en", room: Room? = nil, steam: Int? = nil, care: Care = Care(), sharpness: Sharpness? = nil, server: ServerRepairs = ServerRepairs()) {
         self.game = game
+        let news = server.lines(for: game)
         // The largest game so far has used 280 of them.
-        codeMemory = care.lines["pool"].flatMap(Int.init) ?? (room?.isSmall == true ? 384 : 512)
+        let pool = care.lines["pool"].flatMap(Int.init) ?? (news.settings["pool"] ?? nil).flatMap(Int.init).map { min(max($0, 256), 1024) }
+        codeMemory = pool ?? (room?.isSmall == true ? 384 : 512)
         let path = "C:\\Games\\" + game.exe.replacingOccurrences(of: "/", with: "\\")
         var environment = [
             "LC_ALL": Self.locale(language),
             "MADEIRA_EXE": path,
-            "MADEIRA_ARGS": GameRepairs.arguments(for: game),
+            "MADEIRA_ARGS": news.args ?? GameRepairs.arguments(for: game),
             "MADEIRA_WORKDIR": String(path[..<path.lastIndex(of: "\\")!]),
             "MADEIRA_DESKTOP": "0",
             "MADEIRA_SCREEN_W": String(Self.screen.width),
@@ -153,6 +156,9 @@ struct LaunchPlan: Equatable {
         }
         // What a kind of games needs is said above. This is for single games.
         environment.merge(GameRepairs.environment(for: game, steam: steam)) { ours, _ in ours }
+        // The server knows what was found out after this version of the app. The engine looks for some names only in its file.
+        for (name, value) in news.environment { (environment[name], settings[Self.env + name]) = (value, value) }
+        for (name, value) in news.settings { settings[name] = value }
         // The log of this very game knows better. The engine looks for some of these names only in its file.
         for (name, value) in care.lines {
             settings[name] = value

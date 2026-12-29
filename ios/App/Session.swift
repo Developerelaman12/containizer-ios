@@ -101,7 +101,8 @@ final class Session {
             sharpness = known
         }
         let plan = LaunchPlan(
-            game, room: room, steam: GameRepairs.steamNumber(of: game, places), care: Care.keep(places).read(game) ?? Care(), sharpness: sharpness)
+            game, room: room, steam: GameRepairs.steamNumber(of: game, places), care: Care.keep(places).read(game) ?? Care(), sharpness: sharpness,
+            server: ServerRepairs.kept(places))
         began = Date()
         running = RunningNote(folder: game.folder, shown: false, away: away)
         remember()
