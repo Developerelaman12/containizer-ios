@@ -82,6 +82,42 @@ func controlsTests() {
         c.up(2, 0.1)
         equal(take(), [.mouse(button: 0, down: true), .mouse(button: 0, down: false)])
     }
+    test("aiming moves the pointer above the finger and clicks when it leaves") {
+        let c = make()
+        press(c, .touch)
+        press(c, .touch)
+        equal(c.touch, .aim)
+        equal(c.visible.map(\.key), { c.pads.filter { $0.only != .camera }.map(\.key) }())
+        down(c, 2, 433, 251)
+        equal(take(), [.point(x: 0.5, y: 0.5)])
+        check(c.target! == (433, 195), "\(c.target!)")
+        let changes = c.changes
+        c.move(2, 433, 153.5)
+        check(c.changes > changes, "the ring stays behind")
+        equal(take(), [.point(x: 0.5, y: 0.25)])
+        // Every place can be reached, also at the edges.
+        c.move(2, 433, 20)
+        c.move(2, 433, 390)
+        equal(take(), [.point(x: 0.5, y: 0), .point(x: 0.5, y: 1)])
+        var last = -1.0
+        for y in stride(from: 0.0, through: 390, by: 1) {
+            c.move(2, 433, y)
+            check(c.target!.y >= last && c.target!.y <= y, "\(y): \(c.target!)")
+            last = c.target!.y
+        }
+        _ = take()
+        c.up(2, 1.5)
+        equal(take(), [.mouse(button: 0, down: true), .mouse(button: 0, down: false)])
+        check(c.target == nil, "the ring stays")
+        // Opening the menu or leaving the app is not a click.
+        down(c, 2, 433, 251)
+        _ = take()
+        c.release()
+        equal(take(), [])
+        check(c.target == nil, "the ring stays")
+        press(c, .touch)
+        equal(c.touch, .pointer)
+    }
     test("a game that looks seldom sees every press") {
         // Time goes only here; whatever is due comes in its order.
         var time = 0.0

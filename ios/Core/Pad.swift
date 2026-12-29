@@ -60,6 +60,8 @@ enum Touch: String, Codable {
     case pointer
     /// Dragging turns the camera, a tap clicks: games seen from the eyes or the back of a hero.
     case camera
+    /// The pointer goes above the finger, and the click comes when the finger leaves: small buttons that a finger hides.
+    case aim
 }
 
 /// One control on the screen. The center is counted in points from the nearest sides, so the layout also fits

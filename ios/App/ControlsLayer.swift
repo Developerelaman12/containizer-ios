@@ -31,7 +31,7 @@ struct ControlsLayer: View {
                 switch pad.only {
                 case nil: button(tr("Видна всегда", "Always shown")) { editor.showOnly(.pointer) }
                 case .pointer: button(tr("Видна в «Палец»", "Shown in Point")) { editor.showOnly(.camera) }
-                case .camera: button(tr("Видна в «Обзор»", "Shown in Look")) { editor.showOnly(nil) }
+                case .camera, .aim: button(tr("Видна в «Обзор»", "Shown in Look")) { editor.showOnly(nil) }
                 }
                 button(tr("Удалить", "Delete")) { editor.remove() }
             } else {
@@ -209,6 +209,14 @@ final class ControlsView: UIView {
             }
             return
         }
+        if let at = controls.target {
+            // Seen on a black and on a white picture.
+            let place = Circle(x: at.x, y: at.y, radius: 0)
+            UIColor(white: 0, alpha: 0.7).setStroke()
+            ring(place, 13, 5).stroke()
+            UIColor(Color.brand).setStroke()
+            ring(place, 13, 2).stroke()
+        }
         for (service, c) in controls.services where !controls.hidden || service == .hide {
             circle(c, false)
             label(c, name(service), false)
@@ -244,7 +252,12 @@ final class ControlsView: UIView {
 
     private func name(_ service: Service) -> String {
         switch service {
-        case .touch: return controls.touch == .pointer ? tr("Палец", "Point") : tr("Обзор", "Look")
+        case .touch:
+            switch controls.touch {
+            case .pointer: return tr("Палец", "Point")
+            case .camera: return tr("Обзор", "Look")
+            case .aim: return tr("Прицел", "Aim")
+            }
         case .hide: return controls.hidden ? tr("Кнопки", "Buttons") : tr("Скрыть", "Hide")
         case .menu: return tr("Меню", "Menu")
         }

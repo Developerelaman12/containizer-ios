@@ -25,6 +25,8 @@ final class Controls {
     private(set) var pads: [Pad]
     private(set) var touch = Touch.pointer
     private(set) var hidden = false
+    /// Where the pointer is while a finger aims, on the screen.
+    private(set) var target: (x: Double, y: Double)?
     private(set) var services: [Service: Circle] = [:]
     /// Grows when something looks different, so that the controls are drawn only then.
     private(set) var changes = 0
@@ -99,7 +101,7 @@ final class Controls {
     }
 
     /// The controls that are on the screen now.
-    var visible: [Pad] { hidden ? [] : pads.filter { $0.only == nil || $0.only == touch } }
+    var visible: [Pad] { hidden ? [] : pads.filter { $0.only == nil || $0.only == (touch == .aim ? .pointer : touch) } }
 
     /// Index of the nearest of `among` under the finger.
     func find(_ x: Double, _ y: Double, among: [Pad]) -> Int? {
@@ -125,7 +127,14 @@ final class Controls {
         changes += 1
         switch Service.allCases.first(where: { services[$0]?.has(x, y) == true && (!hidden || $0 == .hide) }) {
         case .hide: release(); hidden.toggle(); return false
-        case .touch: release(); touch = touch == .pointer ? .camera : .pointer; return false
+        case .touch:
+            release()
+            switch touch {
+            case .pointer: touch = .camera
+            case .camera: touch = .aim
+            case .aim: touch = .pointer
+            }
+            return false
         case .menu: release(); return true
         case nil: break
         }
@@ -149,7 +158,11 @@ final class Controls {
         } else if !fingers.values.contains(where: { if case .picture = $0.work { return true } else { return false } }) {
             // The mouse is one, so only the first finger moves it.
             fingers[id] = Finger(.picture(touch), x, y, time)
-            if touch == .pointer { point(x, y); send(.mouse(button: 0, down: true)) }
+            switch touch {
+            case .pointer: point(x, y); send(.mouse(button: 0, down: true))
+            case .camera: break
+            case .aim: aim(x, y)
+            }
         }
         return false
     }
@@ -161,8 +174,8 @@ final class Controls {
         case .button, .spot: break
         case .picture(let mode):
             if hypot(x - finger.startX, y - finger.startY) > Self.tapDistance { finger.dragged = true }
-            if mode == .pointer {
-                if x != finger.x || y != finger.y { point(x, y) }
+            if mode != .camera {
+                if x != finger.x || y != finger.y { if mode == .aim { aim(x, y) } else { point(x, y) } }
             } else {
                 finger.restX += (x - finger.x) * Self.turn
                 finger.restY += (y - finger.y) * Self.turn
@@ -183,6 +196,12 @@ final class Controls {
         case .button(let key): if !held.contains(key) { button(key, false) }
         case .spot: send(.mouse(button: 0, down: false))
         case .picture(.pointer): send(.mouse(button: 0, down: false))
+        case .picture(.aim):
+            target = nil
+            // Leaving the game is not a click.
+            guard time < .infinity else { return }
+            send(.mouse(button: 0, down: true))
+            send(.mouse(button: 0, down: false))
         case .picture(.camera):
             if !finger.dragged && time - finger.start < Self.tapTime {
                 send(.mouse(button: 0, down: true))
@@ -240,6 +259,14 @@ final class Controls {
         send(.point(x: at.x, y: at.y))
     }
 
+    /// The pointer stands above the finger, and closer to it near the lower edge, so that it reaches everything.
+    private func aim(_ x: Double, _ y: Double) {
+        let at = (x: x, y: max(0, y - Self.lift * min((height - y) / (2 * Self.lift), 1)))
+        target = at
+        changes += 1
+        point(at.x, at.y)
+    }
+
     /// A point of the screen as a part of the picture, 0...1.
     func part(_ x: Double, _ y: Double) -> (x: Double, y: Double) {
         let w = min(width, height * picture), h = w / picture
@@ -253,6 +280,8 @@ final class Controls {
     }
 
     private static let deadZone = 0.25, tapDistance = 10.0, tapTime = 0.25
+    /// How far above the finger the pointer is while aiming.
+    private static let lift = 56.0
     /// Mouse steps for one point.
     private static let turn = 2.5
     // Right, down, left, up.
