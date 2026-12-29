@@ -33,8 +33,16 @@ enum GameRepairs {
             "drift racing online.exe", "make way.exe", "cozygrove.exe", "touhoufumoracing.exe", "sex empire - episode 1.exe",
             "peepinghg2.exe", "muck.exe",
         ]
-        return names.contains((game.exe as NSString).lastPathComponent.lowercased()) ? "-systemallocator" : ""
+        let name = (game.exe as NSString).lastPathComponent.lowercased()
+        if godotThroughDirectX.contains(name) { return "--rendering-driver opengl3_angle" }
+        return names.contains(name) ? "-systemallocator" : ""
     }
+
+    /// Godot games that draw with OpenGL filled the whole memory of the phone here while they loaded a level: FNaF: BLOOD &
+    /// GEARS went from 2100 to 4066 MB in six seconds, 1500 MB of it pictures, and iOS closed it (log of 2026-12-29). Godot
+    /// carries a second way inside, OpenGL on top of DirectX 11, and that is the way our Unreal and Unity games draw. Only
+    /// games seen to need it are named: a game where that way fails would not start at all.
+    private static let godotThroughDirectX: Set<String> = ["fnafbag.exe"]
 
     /// Unreal games have a small starter in front, and the list knows many of them only by that one.
     private static func names(of program: String) -> Set<String> {

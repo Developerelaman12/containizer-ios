@@ -222,6 +222,9 @@ func gamesTests() {
         var muck = game
         muck.exe = "Muck/Muck.exe"
         equal(LaunchPlan(muck).environment["MADEIRA_ARGS"], "-systemallocator")
+        var gears = game
+        gears.exe = "bag_night_shift_windows/fnafbag.exe"
+        equal(LaunchPlan(gears).environment["MADEIRA_ARGS"], "--rendering-driver opengl3_angle")
 
         equal(GameRepairs.steamNumber(of: game, places), nil)
         put(Data("480\r\n".utf8), "My Game/steam_appid.txt", in: places.games)
