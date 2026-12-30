@@ -4,7 +4,7 @@ import Foundation
 /// helps. Their file with these rules is used unchanged (AutoTuneCore.swift). It is made to work without their app.
 enum SelfRepair {
     /// The release of the engine: some rules are only for newer ones.
-    private static let release = "0.3.6 (306)"
+    private static let release = "0.3.31 (331)"
 
     /// Without those that would change what the player sees or chose, take room on the iPhone or only write a longer log.
     private static let rules: [AutoTuneCore.Rule] = {

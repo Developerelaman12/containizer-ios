@@ -66,7 +66,10 @@ targets:
     sources:
       - Engine/source/app/MadeiraJITHelper/MadeiraJITHelper.swift
       - Engine/source/app/Madeira/JITBuiltInMessages.swift
+      - Engine/NoReopen.c
     settings:
+      SWIFT_OBJC_BRIDGING_HEADER: Engine/source/app/MadeiraJITHelper/MadeiraJITHelper-Bridging-Header.h
+      HEADER_SEARCH_PATHS: $(SRCROOT)/Engine/source/app/Madeira
       PRODUCT_BUNDLE_IDENTIFIER: app.containizer.JITHelper
       INFOPLIST_FILE: Config/JITHelper.plist
       TARGETED_DEVICE_FAMILY: "1"

@@ -78,6 +78,28 @@ enum HuntJITSetup {
     nonisolated static var on: Bool { true }
 }
 
+/// The app of the engine can also be reached through another VPN.
+enum JITVPN {
+    static let usesWireGuard = false
+}
+
+/// The engine can open its app again after a game. Containizer does not ask for that yet (MADEIRA_SELF_REOPEN is not set),
+/// so of all this only the names are needed.
+enum JITMethod { case builtIn }
+
+@MainActor
+final class JITCoordinator {
+    static let shared = JITCoordinator()
+    let resolvedMethod = JITMethod.builtIn
+    var pairingImported: Bool { PairingStore.hasKey }
+}
+
+enum JITPairingFileStore {
+    static func data() throws -> Data { try PairingStore.read() ?? { throw CocoaError(.fileNoSuchFile) }() }
+}
+
+func L(_ text: String) -> String { text }
+
 // The native part of the engine asks the app about features that Containizer does not have.
 
 /// A mouse connected to the iPhone.

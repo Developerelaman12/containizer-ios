@@ -30,7 +30,7 @@ for repair in TestDefaults.autoWanted(ConfigCatalog.generated).sorted(by: { $0.n
 END
 swiftc -swift-version 5 -o "$work/list" "$work"/*.swift "$theirs"/{TestDefaults,ConfigCatalog.generated}.swift
 {
-    echo '// Made by Engine/game-repairs.sh from TestDefaults.swift and ConfigCatalog.generated.swift of Madeira 0.3.6 (GPL-3.0 or later).'
+    echo '// Made by Engine/game-repairs.sh from TestDefaults.swift and ConfigCatalog.generated.swift of Madeira 0.3.31 (GPL-3.0 or later).'
     echo
     echo 'extension GameRepairs {'
     echo '    /// Name and value for the engine, then the games: by program, by number in Steam or by folder. %20 is a space.'

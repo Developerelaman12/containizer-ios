@@ -1,6 +1,6 @@
-// MTLD3D11DeviceImpl::CreateGeometryShaderWithStreamOutput, 0x180005454 up to 0x1800054e4 (36 instructions)
+// MTLD3D11DeviceImpl::CreateGeometryShaderWithStreamOutput, 0x180005530 up to 0x1800055c0 (36 instructions)
 // x20 bytecode, x27 declaration, w25 its entries, w26 rasterized stream, [sp,#0xc] number of strides, [sp,#0x10] strides
-.set refuse, start + 0x154            // 0x1800055a8
+.set refuse, start + 0x154            // 0x180005684
 start:
     cbz  w25, refuse
     ldrh w8, [x20]                    // "DX" of "DXBC"

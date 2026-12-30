@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Brings the engine, which is the two files that Madeira 0.3.6 was released as. README.md tells what is in them.
+# Brings the engine, which is the two files that Madeira 0.3.31 was released as. README.md tells what is in them.
 #   fetch.sh source    what the iOS libraries are built from -> source
 #   fetch.sh runtime   the Windows files, ready to use       -> runtime
 # Needs curl and unzip. The two files stay in downloads.
 set -euo pipefail
 cd "$(dirname "$0")"
-release=https://github.com/willfaust/Madeira/releases/download/v0.3.6
-repository=https://raw.githubusercontent.com/willfaust/Madeira/f19336c12d44a7b64ec0af8f75cab0bdab47aa26
+release=https://github.com/willfaust/Madeira/releases/download/v0.3.31
+repository=https://raw.githubusercontent.com/willfaust/Madeira/230497ba900a6f5ca8d2588a76607235aa898e12
 
 get() { # <address> <sha256> <file>
     if [ ! -f "$3" ]; then
@@ -17,8 +17,8 @@ get() { # <address> <sha256> <file>
 }
 
 fetch_source() {
-    local file=downloads/Madeira-0.3.6-source.zip top="Madeira 0.3.6 source/Madeira"
-    get "$release/${file##*/}" b7d8a2994c3ec6046ef4a606c1dfa9a7ebbd838f1b01e91876038a96ca250b79 "$file"
+    local file=downloads/Madeira-0.3.31-source.zip top="Madeira 0.3.31 source/Madeira"
+    get "$release/${file##*/}" 595ce7431fe72b91d85f720c8de7fba079d3d3a2a0b2d42586d7aeff63156483 "$file"
     unzip -q "$file" "$top/*" -x "$top/FEX/*" -d part
     # These three suit only the computer the release was made on. The repository has them for every computer.
     local sum path
@@ -36,8 +36,8 @@ END
 }
 
 fetch_runtime() {
-    local file=downloads/Madeira-0.3.6.ipa top=Payload/Madeira.app name wanted
-    get "$release/${file##*/}" 3e086fa239eae50a995959fbfabc762adc77a18142a05e3238857fe928cf64f6 "$file"
+    local file=downloads/Madeira-0.3.31.ipa top=Payload/Madeira.app name wanted
+    get "$release/${file##*/}" ef0e22d08af3a2d11727ac6c492fc15bf927467ee806b36224d6d8c3c3e1c1bc "$file"
     # Not in one line with "local": the bash of macOS would keep only the last name.
     wanted=("$top/"{cacert.pem,game-config-folders.txt,madeira-jit.js,prefix-template.tar.gz})
     for name in {aarch64,arm64ec,i386}-windows x86_64-{opengl,vcruntime} gl d3d12 vulkan openal compat nls \
