@@ -12,11 +12,10 @@ struct MainScreen: View {
                 Color.black.ignoresSafeArea()
             } else if model.night {
                 Sky(color: phone || shop ? .brand : game?.paint.field ?? .brand, still: model.session != nil).transition(.opacity)
+            } else if phone {
+                Color.black.ignoresSafeArea().transition(.opacity)
             } else {
-                (phone || shop ? Color.black : game?.paint.field ?? .brand)
-                    .ignoresSafeArea()
-                    .animation(.easeInOut(duration: 0.3), value: game?.id)
-                    .transition(.opacity)
+                Haze().transition(.opacity)
             }
             if model.screen == .games { backdrop(game) }
             VStack(spacing: 0) {
@@ -33,6 +32,8 @@ struct MainScreen: View {
             if let game = model.accident {
                 FailureView(failure: .closedBySystem, isCured: model.isCured, details: "",
                             report: { await ReportSender.send(game: game.title, failure: .closedBySystem, details: "", lastTime: true) }, retry: { model.play(game) }, close: model.forgetAccident)
+            } else if let step = model.lesson, !model.loading, model.session == nil, model.shop.chosen == nil {
+                Lessons(model: model, step: step).transition(.opacity)
             }
         }
         .environment(\.night, model.night)
@@ -50,8 +51,7 @@ struct MainScreen: View {
         } else if model.screen == .add {
             AddScreen(model: model)
         } else if model.screen == .shop {
-            // Its covers have all the colors already, so the rest is dark even by day.
-            ShopScreen(model: model).environment(\.night, true)
+            ShopScreen(model: model)
         } else if let game {
             if model.screen == .details { Details(model: model, game: game).id(game.id) } else { Shelf(model: model, game: game) }
         } else {
@@ -71,7 +71,7 @@ struct MainScreen: View {
         if let game {
             Backdrop(game: game, art: model.art, version: model.previews).id(game.id).transition(.opacity)
         } else {
-            Mark(color: model.night ? .brand : .ink).frame(width: 340, height: 270).padding(.trailing, 60)
+            Vivo(.hello, size: 250).padding(.trailing, 70)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         }
     }
@@ -101,15 +101,15 @@ private struct TopBar: View {
     let model: AppModel
 
     private var phone: Bool { model.screen == .phone }
-    private var dark: Bool { phone || model.screen == .shop || model.night }
+    private var dark: Bool { phone || model.night }
 
     var body: some View {
         HStack(spacing: 0) {
             Mark(color: dark ? .brand : .ink).frame(width: 44, height: 34).padding(.trailing, 12)
-            tab(tr("Игры", "Games"), selected: model.screen == .games || model.screen == .details) { model.screen = .games }
-            tab(tr("Библиотека", "Library"), selected: model.screen == .shop) { model.screen = .shop }.disabled(model.loading)
-            tab(tr("Добавить", "Add"), selected: model.screen == .add) { model.screen = .add }.disabled(model.loading)
-            tab(tr("Телефон", "Phone"), selected: phone) { model.screen = .phone }
+            tab(tr("Игры", "Games"), .games, selected: model.screen == .games || model.screen == .details) { model.screen = .games }
+            tab(tr("Библиотека", "Library"), .shop, selected: model.screen == .shop) { model.screen = .shop }.disabled(model.loading)
+            tab(tr("Добавить", "Add"), .add, selected: model.screen == .add) { model.screen = .add }.disabled(model.loading)
+            tab(tr("Телефон", "Phone"), .phone, selected: phone) { model.screen = .phone }
             Spacer(minLength: 8)
             if let coming = model.downloads.coming, model.screen != .shop {
                 Button { model.screen = .shop } label: {
@@ -118,7 +118,7 @@ private struct TopBar: View {
                         .transaction { $0.animation = nil }
                         .padding(.horizontal, 14).frame(height: 34)
                         .background(alignment: .leading) {
-                            GeometryReader { place in Color.brand.opacity(dark ? 0.45 : 0.8).frame(width: place.size.width * (coming.share ?? 0)) }
+                            GeometryReader { place in (dark ? Color.brand.opacity(0.45) : Color.leaf).frame(width: place.size.width * (coming.share ?? 0)) }
                         }
                         .background((dark ? Color.white : Color.ink).opacity(0.14)).clipShape(Capsule.round)
                         .animation(.easeOut(duration: 1), value: coming.share)
@@ -131,12 +131,19 @@ private struct TopBar: View {
         .foregroundStyle(dark ? Color.white : Color.ink)
     }
 
-    private func tab(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func tab(_ title: String, _ screen: AppModel.Screen, selected: Bool, action: @escaping () -> Void) -> some View {
+        // Vivo is speaking about this one.
+        let shown = model.lesson.map { Lessons.all.indices.contains($0) && Lessons.all[$0].tab == screen } ?? false
+        return tabButton(title, selected: selected, shown: shown, action: action)
+    }
+
+    private func tabButton(_ title: String, selected: Bool, shown: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.strong)
                 .foregroundStyle(selected ? (dark ? Color.ink : .white) : (dark ? .white : Color.ink))
                 .padding(.horizontal, 16).frame(minHeight: 44)
                 .background(selected ? (dark ? Color.white : .ink) : .clear, in: Capsule.round)
+                .overlay(Capsule.round.strokeBorder(Color.leaf, lineWidth: 3).padding(-4).opacity(shown ? 1 : 0))
                 .contentShape(Capsule.round)
         }
         .buttonStyle(.plain)
@@ -247,13 +254,14 @@ private struct Cover: View {
     /// Told where the chosen cover is.
     let move: (CGRect) -> Void
     let action: () -> Void
+    @Environment(\.night) private var night
 
     var body: some View {
         let size = selected ? Self.large : Self.small
         Button(action: action) {
             // Always the same picture, only smaller or larger: so it grows evenly.
             Tile(game: game, art: art, size: Self.large)
-                .overlay(Tile.shape(Self.large).strokeBorder(.line, lineWidth: 4).opacity(selected ? 1 : 0))
+                .overlay(Tile.shape(Self.large).strokeBorder(night ? Color.white : Color.deep, lineWidth: 4).opacity(selected ? 1 : 0))
                 .scaleEffect(size / Self.large, anchor: .bottomLeading)
                 .frame(width: size, height: size, alignment: .bottomLeading)
                 .contentShape(Rectangle())

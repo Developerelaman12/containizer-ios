@@ -60,6 +60,8 @@ struct Busy: View {
             texts
             if let parcel, parcel.title != nil, case .archive(let percent) = adding {
                 ParcelCover(parcel: parcel).overlay(Ring(share: Double(percent) / 100)).frame(width: 230).frame(maxWidth: .infinity)
+            } else {
+                Vivo(.download, size: 200).frame(maxWidth: .infinity)
             }
         }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }

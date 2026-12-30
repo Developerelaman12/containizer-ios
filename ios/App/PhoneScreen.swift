@@ -40,6 +40,9 @@ struct PhoneScreen: View {
                     Text(tr("Управление", "Controls")).font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
                     Text(tr("Кнопки поверх игры. Попробуйте их на тестовой площадке и настройте под себя: так они будут выглядеть во всех играх, где вы не меняли их отдельно.", "The buttons over a game. Try them on the test ground and arrange them as you like: they look like this in every game where you have not changed them separately.")).font(.text)
                     Button(tr("Попробовать", "Try them")) { model.practice() }.buttonStyle(Pill(filled: false, tint: .white))
+                    Text(tr("Обучение", "Lessons")).font(.heading).foregroundStyle(Color.brand).padding(.top, 10)
+                    Text(tr("Vivo ещё раз покажет, что где лежит.", "Vivo shows once more where everything is.")).font(.text)
+                    Button(tr("Показать обучение", "Show the lessons")) { model.teach() }.buttonStyle(Pill(filled: false, tint: .white))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 24)
             }

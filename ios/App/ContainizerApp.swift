@@ -15,7 +15,7 @@ struct ContainizerApp: App {
                 // In another language every text is a new one.
                 MainScreen(model: model).id(model.language).frame(minHeight: 0)
                 if let session = model.session {
-                    GameScreen(session: session, art: model.art, cover: model.cover, close: model.endSession).id(ObjectIdentifier(session))
+                    GameScreen(session: session, art: model.art, cover: model.cover, night: model.night, close: model.endSession).id(ObjectIdentifier(session))
                         .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
                 if intro { Intro(night: model.night) { intro = false } }

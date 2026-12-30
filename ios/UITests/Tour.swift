@@ -141,6 +141,23 @@ final class Tour: XCTestCase {
         try see("Войти в Apple ID", "last day, phone")
     }
 
+    /// Vivo shows a new player the app.
+    @MainActor
+    func testLessons() throws {
+        open(["STEP": "0", "NIGHT": "0", "LESSONS": "1"])
+        pictures = 30
+        app.tap()
+        try see("Привет, я Vivo", "hello")
+        try tap("Покажи")
+        try see("Шаг 1 из 5", "lesson 1")
+        for step in 2...5 {
+            try tap("Дальше")
+            try see("Шаг \(step) из 5", "lesson \(step)")
+        }
+        try tap("Понятно")
+        try picture("after the lessons")
+    }
+
     /// The same screens under the stars.
     @MainActor
     func testNight() throws {
@@ -245,7 +262,8 @@ final class Tour: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .landscapeLeft
         app = XCUIApplication()
-        app.launchEnvironment = environment
+        // Vivo meets only those who ask for him.
+        app.launchEnvironment = ["LESSONS": "0"].merging(environment) { $1 }
         // Without it the app speaks as the iPhone does or as the player has chosen.
         if let language { app.launchArguments = ["-language", language] }
         app.launch()

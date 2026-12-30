@@ -135,7 +135,7 @@ private final class IntroMovie {
         self.guides = guides
         self.bars = bars
 
-        let face = UIFont.face(.display, 100) as CTFont
+        let face = UIFont.face(.logo, 100) as CTFont
         var letters: [(Path, Double, Double)] = []
         var x = 0.0
         for unit in "Containizer".utf16 {

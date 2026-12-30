@@ -47,6 +47,8 @@ final class AppModel {
     /// An archive that came before the list of games was read.
     @ObservationIgnored private var early: URL?
     var screen = Screen.games
+    /// The lesson that Vivo gives now.
+    var lesson: Int? = Taught.isNeeded ? 0 : nil
     /// Shown at the bottom for a few seconds.
     var message: String?
 
@@ -335,6 +337,17 @@ final class AppModel {
 
     /// The app may stay open until the evening.
     func lookAtClock() { if night != Night.now { night = Night.now } }
+
+    func endLessons() {
+        lesson = nil
+        Taught.remember()
+    }
+
+    /// Once more, for those who skipped them.
+    func teach() {
+        screen = .games
+        lesson = 0
+    }
 
     func speak(_ language: Language) {
         Language.choose(language)

@@ -10,6 +10,7 @@ struct ShopScreen: View {
     @State private var site: Site?
     @State private var isAsking = false
     @FocusState private var writing: Bool
+    @Environment(\.night) private var night
 
     private var shop: Shop { model.shop }
 
@@ -31,7 +32,7 @@ struct ShopScreen: View {
             .padding(.top, 12).padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.immediately)
-        .foregroundStyle(.white)
+        .foregroundStyle(.line)
         .fullScreenCover(item: $site) { ShopSite(model: model, address: $0.id) }
         .task { await shop.open() }
         .onDisappear(perform: ShopPictures.forget)
@@ -45,7 +46,7 @@ struct ShopScreen: View {
         @Bindable var shop = shop
         return HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).opacity(0.6)
-            TextField("", text: $shop.words, prompt: Text(tr("Найти игру", "Find a game")).foregroundStyle(Color.white.opacity(0.6)))
+            TextField("", text: $shop.words, prompt: Text(tr("Найти игру", "Find a game")).foregroundStyle((night ? Color.white : .ink).opacity(0.6)))
                 .font(.text).focused($writing).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never)
                 .frame(maxWidth: .infinity, minHeight: 44)
             if !shop.words.isEmpty {
@@ -53,7 +54,7 @@ struct ShopScreen: View {
                     .buttonStyle(.plain).accessibilityLabel(tr("Стереть", "Clear"))
             }
         }
-        .padding(.leading, 16).background(Color.white.opacity(0.13), in: Capsule.round)
+        .padding(.leading, 16).background(Color.white.opacity(night ? 0.13 : 1), in: Capsule.round)
     }
 
     @ViewBuilder private var games: some View {
@@ -62,7 +63,7 @@ struct ShopScreen: View {
             adults
         } else if let catalogue = shop.catalogue {
             if found.isEmpty {
-                note(tr("Здесь такой игры нет. Поищите в интернете: игра оттуда тоже встанет на полку.", "There is no such game here. Look on the internet: a game from there goes to the shelf too.")) {
+                note(.search, tr("Здесь такой игры нет. Поищите в интернете: игра оттуда тоже встанет на полку.", "There is no such game here. Look on the internet: a game from there goes to the shelf too.")) {
                     Button(tr("Искать в интернете", "Search the internet")) { isAsking = true }.buttonStyle(Pill())
                 }
             } else if shop.isFront {
@@ -76,11 +77,11 @@ struct ShopScreen: View {
                 }
             }
         } else if shop.failed {
-            note(tr("Список игр не загрузился. Проверьте интернет.", "The list of games did not load. Check the internet.")) {
+            note(.offline, tr("Список игр не загрузился. Проверьте интернет.", "The list of games did not load. Check the internet.")) {
                 Button(tr("Ещё раз", "Try again")) { Task { await shop.open() } }.buttonStyle(Pill())
             }
         } else {
-            ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 120)
+            ProgressView().tint(night ? Color.white : .ink).frame(maxWidth: .infinity, minHeight: 120)
         }
     }
 
@@ -93,7 +94,7 @@ struct ShopScreen: View {
                     Button { shop.section = shelf.id } label: {
                         HStack(spacing: 8) {
                             Text(shelf.id.name).font(.heading)
-                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.brand)
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(.word)
                         }
                         .frame(minHeight: 32).contentShape(Rectangle())
                     }
@@ -115,16 +116,20 @@ struct ShopScreen: View {
 
     /// Nothing of them is shown before the answer.
     private var adults: some View {
-        note(tr("Здесь игры для взрослых: в них бывают откровенные сцены и жестокость. Вам есть 18 лет?", "These games are for adults: some have explicit scenes and cruelty. Are you 18 or older?")) {
+        note(nil, tr("Здесь игры для взрослых: в них бывают откровенные сцены и жестокость. Вам есть 18 лет?", "These games are for adults: some have explicit scenes and cruelty. Are you 18 or older?")) {
             Button(tr("Да, мне есть 18", "Yes, I am 18")) { shop.adults = true }.buttonStyle(Pill())
             Button(tr("Нет", "No")) { shop.section = .all }.buttonStyle(Pill(filled: false))
         }
     }
 
-    private func note(_ text: String, @ViewBuilder actions: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(text).font(.text).frame(maxWidth: 520, alignment: .leading)
-            HStack(spacing: 12) { actions() }
+    /// Vivo shows what has happened.
+    private func note(_ mood: Vivo.Mood?, _ text: String, @ViewBuilder actions: () -> some View) -> some View {
+        HStack(alignment: .center, spacing: 16) {
+            if let mood { Vivo(mood, size: 130) }
+            VStack(alignment: .leading, spacing: 14) {
+                Text(text).font(.text).frame(maxWidth: 520, alignment: .leading)
+                HStack(spacing: 12) { actions() }
+            }
         }
         .padding(.top, 6)
     }
@@ -176,7 +181,7 @@ struct ShopCover: View {
                 Paint.all[Int(mark % UInt64(Paint.all.count))].field
                     .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .overlay(alignment: .bottomLeading) {
-                        Text(title).font(.face(.display, 15)).lineLimit(3).minimumScaleFactor(0.5).multilineTextAlignment(.leading).padding(12)
+                        Text(title).font(.face(.display, 15)).foregroundStyle(.white).lineLimit(3).minimumScaleFactor(0.5).multilineTextAlignment(.leading).padding(12)
                     }
             }
         }
@@ -212,7 +217,7 @@ private struct Card: View {
                     .overlay(alignment: .topLeading) {
                         if game.checked == true {
                             Label(tr("Проверено", "Tried"), systemImage: "checkmark").font(.face(.bold, 12)).foregroundStyle(Color.ink)
-                                .padding(.horizontal, 9).padding(.vertical, 4).background(Color.brand, in: Capsule.round).padding(8)
+                                .padding(.horizontal, 9).padding(.vertical, 4).background(.glow, in: Capsule.round).padding(8)
                         }
                     }
                 Text(game.title).font(.face(.semibold, 14)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
@@ -235,13 +240,13 @@ private struct Banner: View {
         Button(action: action) {
             HStack(spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(tr("Игра дня", "Game of the day").uppercased()).font(.face(.bold, 13)).kerning(1).foregroundStyle(Color.brand)
+                    Text(tr("Игра дня", "Game of the day").uppercased()).font(.face(.bold, 13)).kerning(1).foregroundStyle(.glow)
                     Text(game.title).font(.title).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.leading)
                     Text(game.genres.compactMap { Genre(rawValue: $0)?.name }.prefix(3).joined(separator: " · ")).font(.face(.regular, 14)).opacity(0.8).lineLimit(1)
                     Text(tr("Открыть", "Open")).font(.heading).foregroundStyle(Color.ink)
                         .padding(.horizontal, 24).frame(minHeight: 40).background(Color.white, in: Capsule.round).padding(.top, 2)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
                 ShopCover(game: game, picture: picture).frame(height: 136)
             }
             .padding(16)
@@ -269,13 +274,14 @@ private struct Press: ButtonStyle {
 /// A pill without a line around it: there are many of them side by side.
 private struct Soft: ButtonStyle {
     var chosen = false
+    @Environment(\.night) private var night
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.strong).lineLimit(1).fixedSize()
-            .foregroundStyle(chosen ? Color.ink : .white)
+            .foregroundStyle(night ? (chosen ? Color.ink : .white) : (chosen ? Color.white : .ink))
             .padding(.horizontal, 16).frame(minHeight: 44)
-            .background(chosen ? Color.brand : Color.white.opacity(0.13), in: Capsule.round)
+            .background(night ? (chosen ? Color.brand : Color.white.opacity(0.13)) : (chosen ? Color.ink : .white), in: Capsule.round)
             .contentShape(Capsule.round)
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
@@ -284,6 +290,7 @@ private struct Soft: ButtonStyle {
 /// What is on its way from the internet. A touch leads to its page.
 private struct DownloadBar: View {
     let model: AppModel
+    @Environment(\.night) private var night
 
     private var downloads: Downloads { model.downloads }
 
@@ -319,6 +326,6 @@ private struct DownloadBar: View {
             .buttonStyle(.plain)
             actions()
         }
-        .padding(10).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+        .padding(10).background(Color.white.opacity(night ? 0.08 : 0.8), in: RoundedRectangle(cornerRadius: 18))
     }
 }

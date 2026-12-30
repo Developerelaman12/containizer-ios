@@ -50,7 +50,7 @@ struct ReportButton: View {
                     stage = .going
                     Task { stage = await send().map(Stage.arrived) ?? .lost }
                 }
-                .buttonStyle(Key())
+                .buttonStyle(Chip())
                 Text(CrashReport.note).font(.face(.regular, 12)).opacity(0.6)
             case .going: Text(tr("Отправляю отчёт…", "Sending the report…")).font(.face(.semibold, 13)).opacity(0.8)
             case .arrived(let number): Text(tr("Спасибо! Отчёт № \(number) получен. Он поможет починить игру.", "Thank you! Report No. \(number) has arrived. It will help to repair the game.")).font(.face(.semibold, 13))

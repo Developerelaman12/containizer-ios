@@ -6,6 +6,8 @@ struct GameScreen: View {
     let art: Art
     /// Where the game lies on the shelf.
     let cover: CGRect?
+    /// Stars are behind the app.
+    let night: Bool
     let close: () -> Void
     @Environment(\.scenePhase) private var phase
 
@@ -18,7 +20,13 @@ struct GameScreen: View {
                 Text(session.numbers).font(.face(.bold, 12)).foregroundStyle(.white).shadow(color: .black, radius: 2)
                     .padding(6).frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
             }
-            if coming, let game = session.game { Coming(game: game, art: art, from: cover).transition(.opacity) }
+            if coming, let game = session.game {
+                ZStack {
+                    if !night { Haze() }
+                    Coming(game: game, art: art, from: cover, sleeps: slow)
+                }
+                .transition(.opacity)
+            }
             over
             if session.menu { GameMenu(session: session, exit: { if session.isYard { close() } else { session.quit() } }) }
         }
@@ -44,6 +52,11 @@ struct GameScreen: View {
         }
     }
 
+    private var slow: Bool {
+        if case .starting(true) = session.phase { return true }
+        return false
+    }
+
     @ViewBuilder private var over: some View {
         switch session.phase {
         case .checking, .playing: EmptyView()
@@ -51,17 +64,18 @@ struct GameScreen: View {
         case .starting(let slow):
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(night ? Color.white : .ink)
                     Text(slow ? tr("Всё ещё запускаю… Первый раз бывает долгим.", "Still starting… The first time can take long.") : tr("Запускаю…", "Starting…")).font(.strong)
                 }
-                if slow { Button(tr("Закрыть приложение", "Close the app")) { session.quit() }.buttonStyle(Pill(filled: false, tint: .white)) }
+                if slow { Button(tr("Закрыть приложение", "Close the app")) { session.quit() }.buttonStyle(Pill(filled: false, tint: night ? Color.white : Color.ink)) }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(night ? Color.white : .ink)
             .padding(.bottom, 40).frame(maxHeight: .infinity, alignment: .bottom)
         case .reopen: Reopen(session: session, close: close)
         case .failed(let failure):
             FailureView(failure: failure, isCured: session.isCured, details: session.details,
                         report: { [details = session.details, title = session.game?.title ?? ""] in await ReportSender.send(game: title, failure: failure, details: details, lastTime: false) }, retry: { session.retry() }, close: close)
+                .environment(\.night, night)
         }
     }
 }
@@ -73,6 +87,8 @@ private struct Coming: View {
     let game: Game
     let art: Art
     let from: CGRect?
+    /// The start takes long.
+    let sleeps: Bool
     @State private var here = false
 
     var body: some View {
@@ -82,6 +98,9 @@ private struct Coming: View {
                 .shadow(color: game.paint.field.opacity(here ? 0.7 : 0), radius: 40)
                 .scaleEffect(here ? 1 : (from?.width ?? 86) / Self.size)
                 .position(here ? middle : from.map { CGPoint(x: $0.midX, y: $0.midY) } ?? middle)
+            // Vivo waits beside it.
+            Vivo(sleeps ? .sleep : .play, size: 150).opacity(here ? 1 : 0)
+                .position(x: middle.x + 172, y: middle.y + 12)
         }
         .onAppear { withAnimation(.spring(duration: 0.8, bounce: 0.15)) { here = true } }
         .accessibilityHidden(true)
@@ -174,24 +193,29 @@ struct FailureView: View {
     let retry: () -> Void
     let close: () -> Void
     @State private var open = false
+    @Environment(\.night) private var night
 
     var body: some View {
         Centered {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(failure.title).font(.title)
-                Text(isCured ? Failure.cured : failure.advice).font(.text)
-                HStack(spacing: 8) {
-                    Button(tr("Попробовать снова", "Try again"), action: retry).buttonStyle(Key(chosen: true))
-                    Button(tr("Закрыть", "Close"), action: close).buttonStyle(Key())
-                    if !details.isEmpty { Button(tr("Подробности", "Details")) { open.toggle() }.buttonStyle(Key()) }
+            HStack(alignment: .center, spacing: 20) {
+                Vivo(.tears, size: 170)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(failure.title).font(.title)
+                    Text(isCured ? Failure.cured : failure.advice).font(.text)
+                    HStack(spacing: 8) {
+                        Button(tr("Попробовать снова", "Try again"), action: retry).buttonStyle(Pill())
+                        Button(tr("Закрыть", "Close"), action: close).buttonStyle(Chip())
+                        if !details.isEmpty { Button(tr("Подробности", "Details")) { open.toggle() }.buttonStyle(Chip()) }
+                    }
+                    .padding(.top, 8)
+                    if let report { ReportButton(send: report) }
+                    if open { Text(details).font(.system(size: 11, design: .monospaced)).opacity(0.7).textSelection(.enabled) }
                 }
-                .padding(.top, 8)
-                if let report { ReportButton(send: report) }
-                if open { Text(details).font(.system(size: 11, design: .monospaced)).opacity(0.7).textSelection(.enabled) }
+                .frame(width: 500, alignment: .leading)
             }
-            .foregroundStyle(.white).frame(width: 520, alignment: .leading)
+            .foregroundStyle(.line)
         }
-        .background(Color.ink.ignoresSafeArea())
+        .background { if night { Color.ink.ignoresSafeArea() } else { Haze() } }
     }
 }
 

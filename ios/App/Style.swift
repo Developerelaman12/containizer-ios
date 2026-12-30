@@ -51,8 +51,8 @@ extension Game {
 }
 
 extension Font {
-    static let title = face(.display, 28)
-    static let heading = face(.display, 16)
+    static let title = face(.display, 30)
+    static let heading = face(.semibold, 17)
     static let text = face(.regular, 16)
     static let strong = face(.semibold, 16)
 
@@ -64,13 +64,15 @@ enum Face {
     case regular, semibold, bold
     /// For titles.
     case display
+    /// For the name in the opening.
+    case logo
 
-    fileprivate var name: String { self == .display ? "Unbounded-Regular" : "Onest-Regular" }
+    fileprivate var name: String { self == .logo ? "Unbounded-Regular" : "Onest-Regular" }
     fileprivate var weight: Int {
         switch self {
         case .regular: return 400
-        case .semibold: return 600
-        case .bold, .display: return 700
+        case .semibold, .display: return 600
+        case .bold, .logo: return 700
         }
     }
 }
@@ -105,7 +107,7 @@ struct Pill: ButtonStyle {
             .foregroundStyle(!solid ? line : night ? Color.ink : .white)
             .padding(.horizontal, 26).frame(minHeight: 50)
             .background(solid ? tint : Color.clear, in: Capsule.round)
-            .overlay(Capsule.round.strokeBorder(line, lineWidth: 2.5))
+            .overlay(Capsule.round.strokeBorder(line, lineWidth: 2))
             .contentShape(Capsule.round)
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
