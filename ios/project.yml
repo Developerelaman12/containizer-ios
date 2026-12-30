@@ -5,8 +5,8 @@ options:
   deploymentTarget:
     iOS: "18.0"
 settings:
-  MARKETING_VERSION: "0.18"
-  CURRENT_PROJECT_VERSION: "18"
+  MARKETING_VERSION: "0.19"
+  CURRENT_PROJECT_VERSION: "19"
   SWIFT_VERSION: "5.0"
 targets:
   Containizer:
