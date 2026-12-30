@@ -80,12 +80,18 @@ enum Library {
         )
     }
 
-    enum AddError: Error { case noGame }
+    enum AddError: Error { case noGame, archive }
+
+    /// Tells before anything is copied that there is nothing to play.
+    private static func check(_ folder: URL) throws {
+        guard let exe = GameFinder.find(in: folder).first else { throw AddError.noGame }
+        if GameAnalyzer.isArchive(exe) { throw AddError.archive }
+    }
 
     /// Copies a folder with a game to "Games".
     /// Files on the same disk are not doubled: iOS lets both copies share them.
     static func add(_ folder: URL, _ places: Places) throws -> Game {
-        guard GameFinder.find(in: folder).first != nil else { throw AddError.noGame }
+        try check(folder)
         if folder.deletingLastPathComponent().standardizedFileURL.path == places.games.standardizedFileURL.path {
             guard let game = try describe(folder) else { throw AddError.noGame }
             return game
@@ -125,7 +131,7 @@ enum Library {
         try? files.removeItem(at: draft)
         defer { try? files.removeItem(at: draft) }
         let (folder, name) = try fill(draft)
-        guard GameFinder.find(in: folder).first != nil else { throw AddError.noGame }
+        try check(folder)
         let target = freeName(name, places)
         try files.moveItem(at: folder, to: target)
         guard let game = try describe(target) else { throw AddError.noGame }

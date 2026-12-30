@@ -113,6 +113,7 @@ func messagesTests() {
         equal(forecast(hard, on: phone), [.antiCheat, .directX12, .graphicsMod])
         equal(verdict([.antiCheat, .directX12]), "Скорее всего, не запустится")
         equal(verdict([.directX12]), "Возможны проблемы")
+        equal(verdict([.archive, .lowMemory]), "Это архив, а не игра")
     }
     test("a weak phone is reported") {
         let weak = Phone(chip: "A12", system: "18.0", version: 18, ramGb: 4, addressesGb: 17, strongGraphics: false)

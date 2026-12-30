@@ -15,14 +15,15 @@ struct Phone: Equatable {
 
 /// One reason why the game may not work.
 enum Issue: CaseIterable {
-    case notAProgram, unsupportedGame, missingFile, antiCheat, oldSystem
+    case archive, notAProgram, unsupportedGame, missingFile, antiCheat, oldSystem
     case fewAddresses, lowMemory, weakGraphics, directX12, graphicsMod, starter
 
     /// Certainly will not start, unlike the rest that only may cause trouble.
-    var stops: Bool { [.notAProgram, .unsupportedGame, .missingFile, .antiCheat, .oldSystem].contains(self) }
+    var stops: Bool { [.archive, .notAProgram, .unsupportedGame, .missingFile, .antiCheat, .oldSystem].contains(self) }
 
     var text: String {
         switch self {
+        case .archive: return tr("Игра здесь ещё запакована. Распакуйте архив целиком и добавьте папку, которая получилась", "The game is still packed here. Unpack the whole archive and add the folder that comes out")
         case .notAProgram: return tr("Выбранный файл не является программой", "The chosen file is not a program")
         case .unsupportedGame: return tr("Игра собрана для процессоров, которые мы не поддерживаем", "The game is made for processors that we do not support")
         case .missingFile: return tr("Не хватает файлов игры: копия неполная", "Files of the game are missing: the copy is incomplete")
@@ -56,6 +57,7 @@ func forecast(_ game: GameReport, on phone: Phone) -> [Issue] {
     let limits = issues(of: phone)
     return Issue.allCases.filter {
         switch $0 {
+        case .archive: return game.archive == true
         case .notAProgram: return game.findings.contains(.notAProgram)
         case .unsupportedGame: return game.architecture == .arm64 || game.architecture == .unknown
         case .missingFile: return game.findings.contains(.missingFile)
@@ -70,6 +72,7 @@ func forecast(_ game: GameReport, on phone: Phone) -> [Issue] {
 
 /// The forecast in two words.
 func verdict(_ issues: [Issue]) -> String {
+    if issues.contains(.archive) { return tr("Это архив, а не игра", "This is an archive, not a game") }
     if issues.isEmpty { return tr("Препятствий не найдено", "No obstacles found") }
     return issues.contains(where: \.stops) ? tr("Скорее всего, не запустится", "Most likely it will not start") : tr("Возможны проблемы", "There may be problems")
 }

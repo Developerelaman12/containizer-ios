@@ -74,6 +74,25 @@ func gamesTests() {
         put("Project/Binaries/Win64/Project-Win64-Shipping.exe", in: dir)
         equal(try report(put(program(), "Project.exe", in: dir)).findings, [.launcher, .antiCheat, .graphicsMod])
     }
+    test("a packed game is told from a game") {
+        let dir = folder("packed")
+        let rar: [UInt8] = Array("Rar!".utf8) + [0x1a, 7, 1, 0], seven: [UInt8] = [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 4]
+        equal(try report(put(program(), "Big Game.part01.exe", in: dir)).archive, true)
+        equal(try report(put(program(tail: rar), "a.exe", in: dir)).archive, true)
+        equal(try report(put(program(tail: seven), "b.exe", in: dir)).archive, true)
+        // LOVE and others keep the game itself in a ZIP behind the program.
+        equal(try report(put(program(tail: [0x50, 0x4b, 3, 4, 0, 0, 0, 0]), "c.exe", in: dir)).archive, nil)
+        equal(try report(put(program(), "counterpart2.exe", in: dir)).archive, nil)
+        // The game beside its archive is the one to start, however small it is.
+        let both = folder("both")
+        put(program(text: String(repeating: "x", count: 999), tail: rar), "All.exe", in: both)
+        put(program(), "Play.exe", in: both)
+        equal(GameFinder.find(in: both).map(\.lastPathComponent), ["Play.exe", "All.exe"])
+    }
+    test("a list of an older version is still read") {
+        let old = #"{"architecture":"x64","findings":[],"delphi":false}"#
+        equal(try JSONDecoder().decode(GameReport.self, from: Data(old.utf8)).archive, nil)
+    }
     test("the program of the game is found among helpers") {
         let dir = folder("My Game")
         put(program(), "UnityCrashHandler64.exe", in: dir)

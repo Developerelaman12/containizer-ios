@@ -5,19 +5,20 @@ enum GameFinder {
     /// Programs in `folder`, the most likely game first. Installers and helpers are left out,
     /// and so is everything deeper than a certain game.
     static func find(in folder: URL) -> [URL] {
-        var found: [(url: URL, sure: Bool, depth: Int, size: Int)] = []
+        var found: [(url: URL, sure: Bool, packed: Bool, depth: Int, size: Int)] = []
         var level = [folder]
         for depth in 0..<6 {
             let all = level.flatMap(contents)
             for exe in all where !exe.hasDirectoryPath && exe.pathExtension.lowercased() == "exe" && !isHelper(exe) {
                 let size = (try? exe.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                found.append((exe, looksLikeGame(exe), depth, size))
+                found.append((exe, looksLikeGame(exe), GameAnalyzer.isArchive(exe), depth, size))
             }
             if found.contains(where: \.sure) { break }
             level = all.filter { $0.hasDirectoryPath && !skipped.contains($0.lastPathComponent.lowercased()) }
         }
         return found.sorted {
             if $0.sure != $1.sure { return $0.sure }
+            if $0.packed != $1.packed { return $1.packed }
             if $0.depth != $1.depth { return $0.depth < $1.depth }
             return $0.size != $1.size ? $0.size > $1.size : $0.url.path < $1.url.path
         }.map(\.url)

@@ -64,4 +64,6 @@ struct GameReport: Codable, Equatable {
     var findings: [Finding]
     /// A 32-bit program made with Delphi, like the old GameMaker.
     var delphi = false
+    /// A packed copy that opens itself, or one part of it. Nil in the lists of older versions.
+    var archive: Bool?
 }

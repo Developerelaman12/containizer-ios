@@ -39,8 +39,15 @@ enum GameAnalyzer {
         return GameReport(
             architecture: architecture(pe), engine: engine(exe, pe, local),
             graphicsApi: primary(imported: imported, possible: possible), findings: findings,
-            delphi: try pe.machine == PeFile.i386 && isDelphi(exe)
+            delphi: try pe.machine == PeFile.i386 && isDelphi(exe), archive: isArchive(exe, pe) ? true : nil
         )
+    }
+
+    /// "Game.part01.exe", or a program with nothing but a RAR or 7z behind it. A ZIP there says nothing: some engines keep the game in one.
+    static func isArchive(_ exe: URL, _ pe: PeFile? = nil) -> Bool {
+        if exe.lastPathComponent.lowercased().range(of: #"\.part\d+\.exe$"#, options: .regularExpression) != nil { return true }
+        guard let tail = (pe ?? (try? PeFile.read(exe)))?.tail else { return false }
+        return [Array("Rar!".utf8), [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], Array(";!@Inst".utf8)].contains { tail.starts(with: $0) }
     }
 
     private static func architecture(_ pe: PeFile) -> Architecture {

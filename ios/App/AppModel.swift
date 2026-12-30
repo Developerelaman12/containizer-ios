@@ -210,6 +210,9 @@ final class AppModel {
             } catch Library.AddError.noGame {
                 finish()
                 message = tr("Здесь нет Windows-игры, готовой к запуску. Установщики не подходят", "There is no Windows game here that is ready to run. Installers do not work")
+            } catch Library.AddError.archive {
+                finish()
+                message = Issue.archive.text
             } catch Zip.Trouble.broken {
                 finish()
                 message = tr("Архив повреждён или скачался не до конца. Скачайте его ещё раз", "The archive is damaged or was not fully downloaded. Download it again")
@@ -311,6 +314,11 @@ final class AppModel {
 
     func play(_ game: Game) {
         guard session == nil else { return }
+        // The engine would only show a black screen.
+        if game.report.archive == true {
+            message = Issue.archive.text
+            return
+        }
         accident = nil
         shop.rest()
         sounds.play(.play)
