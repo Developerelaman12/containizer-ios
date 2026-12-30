@@ -125,6 +125,9 @@ struct LaunchPlan: Equatable {
             let file = min(8192, room.free >> 20 - 3072)
             if file >= 1024 { (settings["swap-mb"], settings["swap-mode"]) = (String(file), "2") }
             environment["MADEIRA_DXMT_RING_TRIM"] = "1"
+            // iOS counts all of `codeMemory`, also what no code ever lies in: 260 MB of the 512 in an Unreal game and 100 in
+            // FNaF: BLOOD & GEARS (logs of 2026-12-28 and 29). Now that part counts only once it is needed.
+            environment["MADEIRA_POOL_ROOM"] = "1"
             // Godot loads its pictures long before it shows them, and each waited as a copy in the memory of the video chip:
             // 2265 MB when FNaF: BLOOD & GEARS was ended. These copies lie in files now, which iOS does not count.
             // Other games have not needed that yet, so there it is the last step.

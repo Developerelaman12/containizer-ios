@@ -245,11 +245,11 @@ func gamesTests() {
         // MiSide has 0.6 GB and runs well as it is.
         for light in [plan(gb), plan(4 * gb, .x86)] {
             equal(light.settings["swap-mb"], nil)
-            equal(light.environment["DXMT_CONFIG"], nil)
+            equal([light.environment["DXMT_CONFIG"], light.environment["MADEIRA_POOL_ROOM"]], [nil, nil])
         }
         let heavy = plan(4 * gb)
         equal([heavy.settings["swap-mb"], heavy.settings["swap-mode"]], ["8192", "2"])
-        equal(["MADEIRA_DXMT_RING_TRIM", "MADEIRA_DXMT_BC_ASTC", "MADEIRA_DXMT_ASTC_CLAMP", "DXMT_CONFIG"].map { heavy.environment[$0] }, ["1", "1", "1", "d3d11.mipClampBC=2"])
+        equal(["MADEIRA_POOL_ROOM", "MADEIRA_DXMT_RING_TRIM", "MADEIRA_DXMT_BC_ASTC", "MADEIRA_DXMT_ASTC_CLAMP", "DXMT_CONFIG"].map { heavy.environment[$0] }, ["1", "1", "1", "1", "d3d11.mipClampBC=2"])
         // Unreal packs its files.
         let packed = plan(gb, engine: .unreal)
         equal(packed.settings["swap-mode"], "2")
