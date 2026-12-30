@@ -1,5 +1,6 @@
 # Puts the app's own sounds into the app of a release that nobody sees yet. Runs only by hand, after release.yml.
-# The sounds may be handed out only inside the app. They come as sounds.zip in the same draft and are taken away again.
+# The sounds may be handed out only inside the app. They come from the app of an older release, or as sounds.zip in the
+# same draft and are taken away again.
 name: Sounds
 
 on:
@@ -8,6 +9,9 @@ on:
       tag:
         description: Name of the draft, for example v0.3
         required: true
+      from:
+        description: Release whose app has the sounds already, for example v0.18. Empty takes sounds.zip of the draft
+        required: false
 
 permissions:
   contents: write
@@ -19,10 +23,24 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ inputs.tag }}
+      FROM: ${{ inputs.from }}
     steps:
       - name: Only a draft
         run: test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
-      - run: gh release download "$TAG" -p Containizer.ipa -p sounds.zip
+      - run: gh release download "$TAG" -p Containizer.ipa
+      - name: The sounds
+        run: |
+          if [ -z "$FROM" ]; then gh release download "$TAG" -p sounds.zip; exit; fi
+          gh release download "$FROM" -p Containizer.ipa -D older
+          python3 - <<'P'
+          import zipfile
+          with zipfile.ZipFile("older/Containizer.ipa") as app, zipfile.ZipFile("sounds.zip", "w") as sounds:
+              for one in app.infolist():
+                  parts = one.filename.split("/")
+                  if len(parts) == 3 and parts[2].startswith("sound-"):
+                      sounds.writestr(zipfile.ZipInfo(parts[2], one.date_time), app.read(one))
+              assert len(sounds.namelist()) == 3, sounds.namelist()
+          P
       - run: |
           python3 - <<'P'
           import zipfile
@@ -41,5 +59,5 @@ jobs:
           sha256sum Containizer.ipa | tee sum
       - run: |
           gh release upload "$TAG" Containizer.ipa --clobber
-          gh release delete-asset "$TAG" sounds.zip --yes
+          if [ -z "$FROM" ]; then gh release delete-asset "$TAG" sounds.zip --yes; fi
           gh release edit "$TAG" --notes "sha256: $(cut -d' ' -f1 sum)"
