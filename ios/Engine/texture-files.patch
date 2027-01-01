@@ -1,0 +1,288 @@
+--- /dev/null
++++ b/build/dxmt-patches/9000-containizer-texture-files.patch
+@@ -0,0 +1,285 @@
++Containizer: packed pictures are kept in files, see the head of the new file.
++
++diff --git a/src/dxmt/dxmt_astc_cache.hpp b/src/dxmt/dxmt_astc_cache.hpp
++new file mode 100644
++--- /dev/null
+++++ b/src/dxmt/dxmt_astc_cache.hpp
++@@ -0,0 +1,278 @@
+++/* Containizer: pictures that were packed again for the iPhone are kept in files.
+++ *
+++ * A game that brings its pictures as BC gets them stored as ASTC (dxmt-bc-astc). That packing is the largest part of a
+++ * loading screen: Yandere Simulator had 4.8 GB of them packed in 69 seconds, 20 of the 23 seconds of one loading screen
+++ * (log of 2027-01-02), and again at every start. Here each packed picture is written once and read at the next start.
+++ * The name of a file is made from the bytes the game gave, so the same picture is found again, and a changed one is not.
+++ *
+++ * Only with MADEIRA_DXMT_ASTC_CACHE=1. Where anything fails the picture is packed as before. The folder is one that iOS
+++ * may empty when the phone is full, and it never grows over MADEIRA_DXMT_ASTC_CACHE_MB (8192 if not said): the files
+++ * used longest ago go first. Nothing but the C library is needed here, so a computer can check this file too. */
+++#pragma once
+++
+++#include <atomic>
+++#include <cerrno>
+++#include <cstdint>
+++#include <cstdio>
+++#include <cstdlib>
+++#include <cstring>
+++#include <algorithm>
+++#include <string>
+++#include <vector>
+++#include <dirent.h>
+++#include <fcntl.h>
+++#include <pthread.h>
+++#include <sys/stat.h>
+++#include <unistd.h>
+++
+++namespace dxmt::astc_cache {
+++
+++/* Another number here leaves the files of an older packer unread. */
+++inline constexpr unsigned kVersion = 1;
+++/* Smaller pictures are packed faster than a file is opened. */
+++inline constexpr uint64_t kLeastBlocks = 1024;
+++
+++struct Key {
+++  uint64_t a, b;
+++};
+++
+++struct State {
+++  bool on = false;
+++  std::string folder;
+++  uint64_t limit = 0;
+++  std::atomic<uint64_t> held{0};       /* bytes in the folder, as far as known */
+++  std::atomic<bool> counted{false};    /* the count of the folder is done */
+++  std::atomic<uint64_t> hits{0}, misses{0}, read_bytes{0}, written_bytes{0}, failed{0}, unique{0};
+++};
+++
+++inline bool make_folder(const std::string &path) {
+++  return mkdir(path.c_str(), 0700) == 0 || errno == EEXIST;
+++}
+++
+++inline std::string sub_folder(const State &s, unsigned byte) {
+++  char name[8];
+++  snprintf(name, sizeof name, "/%02x", byte & 0xff);
+++  return s.folder + name;
+++}
+++
+++struct Entry {
+++  std::string path;
+++  uint64_t size;
+++  int64_t used;
+++};
+++
+++/* Counts the folder and, over the limit, removes the files used longest ago until three quarters are left. */
+++inline void tidy(State &s) {
+++  std::vector<Entry> all;
+++  uint64_t total = 0;
+++  for (unsigned i = 0; i < 256; i++) {
+++    const std::string sub = sub_folder(s, i);
+++    DIR *d = opendir(sub.c_str());
+++    if (!d)
+++      continue;
+++    while (dirent *e = readdir(d)) {
+++      if (e->d_name[0] == '.')
+++        continue;
+++      const std::string path = sub + "/" + e->d_name;
+++      struct stat st;
+++      if (stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode))
+++        continue;
+++      /* What a start left half written, if it ended there. */
+++      if (strstr(e->d_name, ".new")) {
+++        unlink(path.c_str());
+++        continue;
+++      }
+++      all.push_back({path, (uint64_t)st.st_size, (int64_t)st.st_mtime});
+++      total += (uint64_t)st.st_size;
+++    }
+++    closedir(d);
+++  }
+++  uint64_t removed = 0;
+++  if (total > s.limit) {
+++    std::sort(all.begin(), all.end(), [](const Entry &x, const Entry &y) { return x.used < y.used; });
+++    for (const Entry &e : all) {
+++      if (total - removed <= s.limit / 4 * 3)
+++        break;
+++      if (unlink(e.path.c_str()) == 0)
+++        removed += e.size;
+++    }
+++  }
+++  s.held += total - removed;
+++  s.counted = true;
+++  fprintf(stderr, "[astc-cache] %zu files, %llu MB kept, %llu MB removed (at most %llu MB)\n", all.size(),
+++          (unsigned long long)((total - removed) >> 20), (unsigned long long)(removed >> 20),
+++          (unsigned long long)(s.limit >> 20));
+++}
+++
+++inline void *tidy_thread(void *state) {
+++  tidy(*(State *)state);
+++  return nullptr;
+++}
+++
+++/* `folder` and `megabytes` are for checks; the engine leaves them out and the environment says both. */
+++inline void start(State &s, const char *folder = nullptr, uint64_t megabytes = 0, bool at_once = false) {
+++  const char *e = getenv("MADEIRA_DXMT_ASTC_CACHE");
+++  if (!folder && !(e && e[0] == '1' && !e[1])) {
+++    fprintf(stderr, "[astc-cache] off (MADEIRA_DXMT_ASTC_CACHE=1 turns it on)\n");
+++    return;
+++  }
+++  const char *said = getenv("MADEIRA_DXMT_ASTC_CACHE_DIR"), *home = getenv("HOME"), *temp = getenv("TMPDIR");
+++  const char *most = getenv("MADEIRA_DXMT_ASTC_CACHE_MB");
+++  if (folder)
+++    s.folder = folder;
+++  else if (said && said[0] == '/')
+++    s.folder = said;
+++  else if (home && home[0] == '/' && make_folder(std::string(home) + "/Library") &&
+++           make_folder(std::string(home) + "/Library/Caches"))
+++    s.folder = std::string(home) + "/Library/Caches/containizer-textures";
+++  else if (temp && temp[0] == '/')
+++    s.folder = std::string(temp) + "/containizer-textures";
+++  if (s.folder.empty() || !make_folder(s.folder)) {
+++    fprintf(stderr, "[astc-cache] off: no folder for the files\n");
+++    return;
+++  }
+++  s.folder += "/v" + std::to_string(kVersion);
+++  if (!make_folder(s.folder)) {
+++    fprintf(stderr, "[astc-cache] off: no folder for the files\n");
+++    return;
+++  }
+++  for (unsigned i = 0; i < 256; i++) {
+++    if (!make_folder(sub_folder(s, i))) {
+++      fprintf(stderr, "[astc-cache] off: no folder for the files\n");
+++      return;
+++    }
+++  }
+++  s.limit = (megabytes ? megabytes : most && atoll(most) > 0 ? (uint64_t)atoll(most) : 8192ull) << 20;
+++  s.on = true;
+++  fprintf(stderr, "[astc-cache] on: packed pictures are kept in files (MADEIRA_DXMT_ASTC_CACHE=0 turns it off)\n");
+++  pthread_t thread;
+++  if (at_once)
+++    tidy(s);
+++  else if (pthread_create(&thread, nullptr, tidy_thread, &s) == 0)
+++    pthread_detach(thread);
+++  else
+++    s.counted = true;
+++}
+++
+++inline State &state() {
+++  static State s;
+++  static const bool started = (start(s), true);
+++  (void)started;
+++  return s;
+++}
+++
+++inline uint64_t turn(uint64_t x, unsigned by) {
+++  return x << by | x >> (64 - by);
+++}
+++
+++/* From the packed blocks of the game, row by row: `row_bytes` of each row of blocks count, `pitch` leads to the next. */
+++inline Key key(const uint8_t *src, size_t pitch, uint32_t bx_n, uint32_t by_n, uint32_t block_bytes, int kind) {
+++  uint64_t a = 0x9E3779B97F4A7C15ull ^ ((uint64_t)bx_n << 32 | by_n);
+++  uint64_t b = 0xC2B2AE3D27D4EB4Full ^ ((uint64_t)kind << 8 | block_bytes);
+++  const size_t row_bytes = (size_t)bx_n * block_bytes;
+++  for (uint32_t by = 0; by < by_n; by++) {
+++    const uint8_t *p = src + (size_t)by * pitch;
+++    size_t i = 0;
+++    for (; i + 8 <= row_bytes; i += 8) {
+++      uint64_t v;
+++      memcpy(&v, p + i, 8);
+++      a = (a ^ v) * 0x100000001B3ull;
+++      a ^= a >> 32;
+++      b = (turn(b, 27) + v) * 0x9FB21C651E98DF25ull;
+++    }
+++    for (; i < row_bytes; i++) {
+++      a = (a ^ p[i]) * 0x100000001B3ull;
+++      b = (turn(b, 27) + p[i]) * 0x9FB21C651E98DF25ull;
+++    }
+++  }
+++  a ^= a >> 29;
+++  a *= 0xBF58476D1CE4E5B9ull;
+++  a ^= a >> 32;
+++  b ^= b >> 31;
+++  b *= 0x94D049BB133111EBull;
+++  b ^= b >> 29;
+++  return {a, b};
+++}
+++
+++inline std::string path_of(const State &s, const Key &k) {
+++  char name[48];
+++  snprintf(name, sizeof name, "/%016llx%016llx", (unsigned long long)k.a, (unsigned long long)k.b);
+++  return sub_folder(s, (unsigned)(k.a >> 56)) + name;
+++}
+++
+++inline void tell(State &s) {
+++  const uint64_t n = s.hits + s.misses;
+++  if (n == 1 || (n & 1023) == 0)
+++    fprintf(stderr, "[astc-cache] %llu read from files (%llu MB), %llu packed anew (%llu MB written), %llu not kept\n",
+++            (unsigned long long)s.hits.load(), (unsigned long long)(s.read_bytes.load() >> 20),
+++            (unsigned long long)s.misses.load(), (unsigned long long)(s.written_bytes.load() >> 20),
+++            (unsigned long long)s.failed.load());
+++}
+++
+++/* True if `dst` now holds all `bytes` of the packed picture. */
+++inline bool load(State &s, const Key &k, uint8_t *dst, size_t bytes) {
+++  if (!s.on)
+++    return false;
+++  const int fd = open(path_of(s, k).c_str(), O_RDONLY);
+++  bool whole = false;
+++  if (fd >= 0) {
+++    struct stat st;
+++    if (fstat(fd, &st) == 0 && (uint64_t)st.st_size == bytes) {
+++      size_t done = 0;
+++      while (done < bytes) {
+++        const ssize_t got = read(fd, dst + done, bytes - done);
+++        if (got <= 0)
+++          break;
+++        done += (size_t)got;
+++      }
+++      whole = done == bytes;
+++      /* So that the files of a game that is played are the last to go. */
+++      if (whole)
+++        futimens(fd, nullptr);
+++    }
+++    close(fd);
+++  }
+++  if (whole) {
+++    s.hits++;
+++    s.read_bytes += bytes;
+++  } else {
+++    s.misses++;
+++  }
+++  tell(s);
+++  return whole;
+++}
+++
+++inline void store(State &s, const Key &k, const uint8_t *src, size_t bytes) {
+++  if (!s.on)
+++    return;
+++  /* Before the folder is counted nobody knows how full it is, and a full one takes no more until the next start. */
+++  if (!s.counted || s.held + bytes > s.limit) {
+++    s.failed++;
+++    return;
+++  }
+++  const std::string path = path_of(s, k);
+++  const std::string fresh = path + "." + std::to_string(s.unique++) + ".new";
+++  const int fd = open(fresh.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+++  if (fd < 0) {
+++    s.failed++;
+++    return;
+++  }
+++  size_t done = 0;
+++  while (done < bytes) {
+++    const ssize_t put = write(fd, src + done, bytes - done);
+++    if (put <= 0)
+++      break;
+++    done += (size_t)put;
+++  }
+++  const bool closed = close(fd) == 0;
+++  /* Only a whole file gets the name under which it is read. */
+++  if (done == bytes && closed && rename(fresh.c_str(), path.c_str()) == 0) {
+++    s.held += bytes;
+++    s.written_bytes += bytes;
+++  } else {
+++    unlink(fresh.c_str());
+++    s.failed++;
+++  }
+++}
+++
+++} // namespace dxmt::astc_cache

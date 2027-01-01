@@ -269,6 +269,8 @@ func gamesTests() {
         let heavy = plan(4 * gb)
         equal([heavy.settings["swap-mb"], heavy.settings["swap-mode"]], ["8192", "2"])
         equal(["MADEIRA_POOL_ROOM", "MADEIRA_DXMT_RING_TRIM", "MADEIRA_DXMT_BC_ASTC", "MADEIRA_DXMT_ASTC_CLAMP", "DXMT_CONFIG"].map { heavy.environment[$0] }, ["1", "1", "1", "1", "d3d11.mipClampBC=2"])
+        // What is packed is kept for the next start, and nothing is kept where nothing is packed.
+        equal([heavy.environment["MADEIRA_DXMT_ASTC_CACHE"], plan(gb).environment["MADEIRA_DXMT_ASTC_CACHE"]], ["1", nil])
         // Unreal packs its files.
         let packed = plan(gb, engine: .unreal)
         equal(packed.settings["swap-mode"], "2")

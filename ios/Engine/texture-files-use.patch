@@ -1,0 +1,37 @@
+--- /dev/null
++++ b/build/dxmt-patches/9001-containizer-texture-files-use.patch
+@@ -0,0 +1,34 @@
++Containizer: a picture that was packed at an earlier start is read from its file.
++
++diff --git a/src/dxmt/dxmt_resource_initializer.cpp b/src/dxmt/dxmt_resource_initializer.cpp
++--- a/src/dxmt/dxmt_resource_initializer.cpp
+++++ b/src/dxmt/dxmt_resource_initializer.cpp
++@@ -30,6 +30,7 @@
++ #include "dxmt_mem_census.hpp"
++ #include "dxmt_bcn.hpp"
++ #include "dxmt_astc.hpp"
+++#include "dxmt_astc_cache.hpp"
++ #include "thread.hpp"
++ #include <atomic>
++ #include <chrono>
++@@ -701,7 +702,19 @@
++       ERR("[bc-astc] out of memory for ", width_sub, "x", height_sub, ", upload skipped");
++       return 0;
++     }
++-    bc_to_astc_image((const uint8_t *)data, row_pitch, decoded.get(), width_sub, height_sub, bc_kind);
+++    /* Containizer: a picture that was packed at an earlier start is read from its file (dxmt_astc_cache.hpp). */
+++    const uint32_t blocks_h = (height_sub + 3) / 4;
+++    astc_cache::State &kept = astc_cache::state();
+++    const bool keeps = kept.on && (uint64_t)blocks_w * blocks_h >= astc_cache::kLeastBlocks;
+++    astc_cache::Key kept_as = {};
+++    if (keeps)
+++      kept_as = astc_cache::key((const uint8_t *)data, row_pitch, (uint32_t)blocks_w, blocks_h,
+++                                bcn_block_bytes(bc_kind), bc_kind);
+++    if (!keeps || !astc_cache::load(kept, kept_as, decoded.get(), out_bytes)) {
+++      bc_to_astc_image((const uint8_t *)data, row_pitch, decoded.get(), width_sub, height_sub, bc_kind);
+++      if (keeps)
+++        astc_cache::store(kept, kept_as, decoded.get(), out_bytes);
+++    }
++     data = decoded.get();
++     texel_size = 16;                   /* bytes a block, block_size stays 4 */
++     row_pitch = blocks_w * 16;

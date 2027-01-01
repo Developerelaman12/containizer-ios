@@ -167,6 +167,9 @@ struct LaunchPlan: Equatable {
             environment["MADEIRA_DXMT_BC_ASTC"] = "1"
             environment["MADEIRA_DXMT_ASTC_CLAMP"] = String(saving)
         }
+        // Packing is most of a loading screen: 20 of 23 seconds in Yandere Simulator (log of 2027-01-02). What was packed
+        // once waits in files for the next start.
+        if environment["MADEIRA_DXMT_BC_ASTC"] == "1" { environment["MADEIRA_DXMT_ASTC_CACHE"] = "1" }
         // Here the pictures are packed already, and each step takes the finest of their sizes away.
         if saving > 0, room?.readsPacked == true { environment["DXMT_CONFIG"] = "d3d11.mipClampBC=\(saving)" }
         // What a kind of games needs is said above. This is for single games.
