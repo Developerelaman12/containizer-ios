@@ -4,8 +4,6 @@ import UniformTypeIdentifiers
 /// Where a new game comes from. Nothing here needs a computer.
 struct AddScreen: View {
     let model: AppModel
-    @State private var choosing = false
-    @State private var type = UTType.zip
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -26,14 +24,10 @@ struct AddScreen: View {
             .padding(.top, 14).padding(.bottom, 24)
         }
         .foregroundStyle(.line)
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [type]) { result in
-            if case .success(let source) = result { model.add(source) }
-        }
     }
 
     private func choose(_ type: UTType) {
-        self.type = type
-        choosing = true
+        Chooser.show(type) { model.add($0) }
     }
 
     private func way(_ title: String, _ text: String, @ViewBuilder action: () -> some View) -> some View {
